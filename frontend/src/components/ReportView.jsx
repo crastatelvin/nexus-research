@@ -9,6 +9,9 @@ const FORMATS = [
   { key: 'json', label: 'JSON', icon: 'copy' },
   { key: 'csv', label: 'CSV', icon: 'layers2' },
   { key: 'bibtex', label: 'BibTeX', icon: 'book' },
+  { key: 'html', label: 'HTML', icon: 'file' },
+  { key: 'txt', label: 'Text', icon: 'file' },
+  { key: 'zip', label: 'ZIP · all', icon: 'download' },
   { key: 'bundle', label: 'Bundle', icon: 'layers' },
   { key: 'print', label: 'PDF', icon: 'download' },
 ]

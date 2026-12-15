@@ -44,7 +44,7 @@ from .config import Settings
 from .db import Store
 from .demo import DemoEngine
 from .events import EventBus
-from .export import to_bibtex, to_bundle, to_csv, to_json, to_markdown
+from .export import to_bibtex, to_bundle, to_csv, to_html, to_json, to_markdown, to_text, to_zip_bytes
 from .llm import LLMRouter, discover_local_providers
 from .models import AgentEvent, ResearchRequest, ResearchResult, RunOptions, StartResponse
 from pydantic import BaseModel, Field
@@ -793,13 +793,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return _download(to_json(run.result), f"{base}.json", "application/json")
         if fmt == "csv":
             return _download(to_csv(run.result), f"{base}.csv", "text/csv; charset=utf-8")
-        if fmt in {"bundle", "zip"}:
+        if fmt == "html":
+            return _download(to_html(run.result), f"{base}.html", "text/html; charset=utf-8")
+        if fmt == "txt":
+            return _download(to_text(run.result), f"{base}.txt", "text/plain; charset=utf-8")
+        if fmt == "zip":
+            return _download(to_zip_bytes(run.result), f"{base}.zip", "application/zip")
+        if fmt == "bundle":
             body = to_bundle(run.result, question=run.question,
                              options=run.options.model_dump(), mode=run.mode)
             return _download(body, f"{base}-bundle.json", "application/json")
         if fmt in {"bib", "bibtex"}:
             return _download(to_bibtex(run.result), f"{base}.bib", "application/x-bibtex")
-        raise HTTPException(status_code=400, detail="Unsupported format. Use md, json, csv or bib.")
+        raise HTTPException(status_code=400, detail="Unsupported format. Use md, json, csv, bib, html, txt, zip or bundle.")
 
     # -- legacy aliases ---------------------------------------------------- #
     @legacy.post("/research", response_model=StartResponse, status_code=202)

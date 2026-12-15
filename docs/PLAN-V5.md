@@ -98,11 +98,11 @@
       MCP snippet; palette opens board
 
 ## Phase 5.6 — Real download formats everywhere
-- [ ] `export.py`: `to_html` (standalone styled document), `to_text`,
+- [x] `export.py`: `to_html` (standalone styled document), `to_text`,
       `to_zip` (md+json+csv+bib+html+sources.json in one archive)
-- [ ] API: `format=html|txt|zip` (+ bundle stays JSON snapshot for import)
-- [ ] Report tab buttons: Markdown, HTML, TXT, JSON, CSV, BibTeX, ZIP, Bundle, PDF
-- [ ] Tests: html contains title+sections escaped, txt plain, zip members
+- [x] API: `format=html|txt|zip` (+ bundle stays JSON snapshot for import)
+- [x] Report tab buttons: Markdown, HTML, TXT, JSON, CSV, BibTeX, ZIP, Bundle, PDF
+- [x] Tests: html contains title+sections escaped, txt plain, zip members
 
 ## Phase 5.7 — Final verification & docs
 - [ ] Full suites green (backend + frontend), build clean, bundle size reported
