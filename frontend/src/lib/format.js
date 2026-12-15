@@ -95,3 +95,36 @@ export function truncate(text, max = 160) {
   const value = String(text || '')
   return value.length > max ? `${value.slice(0, max - 1).trimEnd()}…` : value
 }
+
+
+const PEER_DOMAINS = [
+  'arxiv.org', 'pubmed.ncbi.nlm.nih.gov', 'nature.com', 'science.org', 'sciencedirect.com',
+  'springer.com', 'wiley.com', 'ieee.org', 'acm.org', 'dl.acm.org', 'thelancet.com',
+  'nejm.org', 'plos.org', 'openalex.org', 'semanticscholar.org', 'europepmc.org',
+]
+
+/** Reader-facing provenance grade for a source domain (heuristic, transparent). */
+export function sourceQuality(domain) {
+  const d = (domain || '').toLowerCase()
+  if (!d) return { label: 'Open web', tone: 'muted' }
+  if (PEER_DOMAINS.some((known) => d === known || d.endsWith(`.${known}`)) || d.endsWith('.edu')) {
+    return { label: 'Peer-reviewed likely', tone: 'ok' }
+  }
+  if (d.endsWith('.gov') || d.endsWith('.gov.uk') || d.includes('europa.eu') || d === 'who.int') {
+    return { label: 'Official source', tone: 'info' }
+  }
+  if (/\b(reuters\.com|apnews\.com|bbc\.(com|co\.uk)|theguardian\.com|nytimes\.com|ft\.com|economist\.com)\b/.test(d)) {
+    return { label: 'Newsroom', tone: 'medium' }
+  }
+  if (d.endsWith('.onion')) return { label: 'Onion service', tone: 'bad' }
+  return { label: 'Open web', tone: 'muted' }
+}
+
+export function styleLabel(style) {
+  return {
+    analytical: 'Analytical brief',
+    investigative: 'Investigative report',
+    rti: 'RTI-ready brief',
+    briefing: 'Public-interest briefing',
+  }[style] || 'Analytical brief'
+}

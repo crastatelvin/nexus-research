@@ -161,6 +161,8 @@ export function createStore({ client = api, stream = openEventStream, nav = navi
         depth: payload.depth,
         mode: payload.mode,
         tiers: payload.tiers,
+        report_style: payload.report_style,
+        incognito: payload.incognito || false,
       })
       set({ starting: false, runId: response.run_id, tab: 'overview', focusSource: null })
       nav(`/run/${response.run_id}`)

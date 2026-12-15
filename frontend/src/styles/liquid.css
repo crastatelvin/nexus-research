@@ -2502,3 +2502,31 @@ ul, ol {
 .followup-row input:focus { outline: none; border-color: color-mix(in oklab, var(--accent) 55%, transparent); }
 @media (max-width: 880px) { .compare-grid { grid-template-columns: 1fr; } }
 .settings-h { font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-faint); margin-bottom: 6px; }
+
+/* ───────────────────────── report typography upgrade ─────────────────── */
+.report-paper { counter-reset: docsec; }
+.doc-section h2::before {
+  counter-increment: docsec;
+  content: counter(docsec, decimal-leading-zero) "  ";
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.72em;
+  letter-spacing: 0.08em;
+}
+.doc-section:first-of-type .rich p:first-of-type::first-letter {
+  font-family: var(--font-serif);
+  font-size: 2.6em;
+  float: left;
+  line-height: 0.85;
+  padding-right: 8px;
+  padding-top: 4px;
+  color: var(--accent);
+  font-weight: 600;
+}
+.doc-ribbon { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; padding-bottom: 16px; border-bottom: 1px solid var(--hairline); }
+.callout-warn {
+  border-left: 3px solid var(--warn);
+  background: color-mix(in oklab, var(--warn) 6%, transparent);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  padding: 6px 0 6px 16px;
+}

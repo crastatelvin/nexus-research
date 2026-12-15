@@ -111,6 +111,8 @@ class RunOptions(BaseModel):
     recency_days: int | None = Field(default=None, ge=1, le=3650)
     safe_search: bool = True
     language: str = "en"
+    report_style: Literal["analytical", "investigative", "rti", "briefing"] = "analytical"
+    incognito: bool = False
 
     @field_validator("tiers")
     @classmethod
@@ -139,6 +141,8 @@ class ResearchRequest(BaseModel):
     mode: RunMode = "auto"
     tiers: list[str] | None = None
     engines: list[str] | None = None
+    report_style: str | None = None
+    incognito: bool = False
     options: RunOptions | None = None
 
     @field_validator("question")
@@ -157,6 +161,10 @@ class ResearchRequest(BaseModel):
             merged["tiers"] = self.tiers
         if self.engines:
             merged["engines"] = self.engines
+        if self.report_style in {"analytical", "investigative", "rti", "briefing"}:
+            merged["report_style"] = self.report_style
+        if self.incognito:
+            merged["incognito"] = True
         return RunOptions.model_validate(merged)
 
 
@@ -263,6 +271,7 @@ class Report(BaseModel):
     recommendations: list[str] = Field(default_factory=list)
     limitations: list[str] = Field(default_factory=list)
     citations: list[Citation] = Field(default_factory=list)
+    style: str = ""
     citation_coverage: float = 0.0
 
 

@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useStore } from '../lib/store.js'
-import { hostOf } from '../lib/format.js'
-import { Glass, Icon, Spinner } from './ui.jsx'
+import { hostOf, percent, sourceQuality, styleLabel } from '../lib/format.js'
+import { Badge, Glass, Icon, Spinner } from './ui.jsx'
 import RichText from './RichText.jsx'
 
 const FORMATS = [
@@ -59,6 +59,19 @@ export default function ReportView({ result }) {
           <span>{result.options?.depth} depth</span>
           <span>{result.sources?.length || 0} sources</span>
           <span>{result.critique?.confidence || '—'} confidence</span>
+          <span>{styleLabel(report.style || result.options?.report_style)}</span>
+        </div>
+
+        <div className="doc-ribbon">
+          <Badge tone={result.critique?.confidence === 'HIGH' ? 'ok' : result.critique?.confidence === 'LOW' ? 'bad' : 'medium'}>
+            {result.critique?.confidence || '—'} confidence
+          </Badge>
+          <Badge tone="info" plain>
+            {percent(result.verification?.coverage || 0)} of quotes verbatim-verified
+          </Badge>
+          <Badge tone="muted" plain>
+            {result.verification?.distinct_domains || 0} distinct domains
+          </Badge>
         </div>
 
         {report.executive_summary ? (
@@ -116,7 +129,7 @@ export default function ReportView({ result }) {
         ) : null}
 
         {report.limitations?.length ? (
-          <section className="doc-section">
+          <section className="doc-section callout-warn">
             <h2>Limitations</h2>
             <ul>
               {report.limitations.map((item) => (
@@ -147,7 +160,8 @@ export default function ReportView({ result }) {
                   {citation.title} —{' '}
                   <a className="link" href={citation.url} target="_blank" rel="noreferrer noopener">
                     {hostOf(citation.url)}
-                  </a>
+                  </a>{' '}
+                  {(() => { const q = sourceQuality(citation.domain || hostOf(citation.url)); return <Badge tone={q.tone} plain>{q.label}</Badge> })()}
                 </span>
               </li>
             ))}

@@ -53,3 +53,17 @@ describe('format helpers', () => {
     expect(verdictTone('???')).toBe('muted')
   })
 })
+
+describe('source quality + style labels', () => {
+  it('grades provenance by domain', async () => {
+    const { sourceQuality, styleLabel } = await import('./format.js')
+    expect(sourceQuality('arxiv.org').tone).toBe('ok')
+    expect(sourceQuality('cs.stanford.edu').tone).toBe('ok')
+    expect(sourceQuality('www.gov.uk').tone).toBe('info')
+    expect(sourceQuality('reuters.com').tone).toBe('medium')
+    expect(sourceQuality('dark.example.onion').tone).toBe('bad')
+    expect(sourceQuality('random-blog.example').label).toBe('Open web')
+    expect(styleLabel('rti')).toBe('RTI-ready brief')
+    expect(styleLabel('nope')).toBe('Analytical brief')
+  })
+})

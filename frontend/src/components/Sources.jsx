@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../lib/store.js'
-import { formatNumber, hostOf, titleCase } from '../lib/format.js'
+import { formatNumber, hostOf, sourceQuality, titleCase } from '../lib/format.js'
 import { Badge, Glass, Icon } from './ui.jsx'
 
 const TIER_TONE = {
@@ -112,6 +112,7 @@ export default function Sources({ sources, focusSource }) {
                   </a>
                 ) : null}
                 {source.tier === 'onion' ? <Badge tone="low" plain>Tor</Badge> : null}
+                {(() => { const q = sourceQuality(source.domain); return <Badge tone={q.tone} plain>{q.label}</Badge> })()}
               </div>
 
               <div className="source-actions">

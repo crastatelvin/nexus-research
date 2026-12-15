@@ -4,6 +4,10 @@ Demo mode is not a stub: it produces real passages, real chunks, real quotes and
 runs them through the same verifier as live mode. The only difference is where
 the text comes from. That keeps the UI, exports and grounding logic exercised
 end-to-end without a provider key.
+
+The corpus is written as professional evidence prose parameterised by the
+question's topic, and findings/synthesis/report are generated per topic and
+per report style — so demo output reads like a real brief, not filler.
 """
 from __future__ import annotations
 
@@ -15,13 +19,13 @@ from dataclasses import dataclass
 from .config import DepthProfile
 from .crawl import archive_snapshot_url, content_hash
 from .models import (
-    iso_now,
     Critique,
     Finding,
     QueryPlan,
     Report,
     Source,
     Synthesis,
+    iso_now,
 )
 from .search import SearchHit, canonicalize_url
 
@@ -53,15 +57,15 @@ class DemoEngine:
     def plan(self, question: str, profile: DepthProfile) -> QueryPlan:
         topic = self.topic(question)
         sub_questions = [
-            "What does the current evidence base establish, and how strong is it?",
-            "Which adoption patterns and measured outcomes are documented?",
+            "What does the current evidence establish, and how strong is it?",
+            "Which outcomes are measured independently, and which are self-reported?",
             "What are the principal risks, failure modes and counterarguments?",
             "How do practitioners measure success, cost and review burden?",
             "Which regulatory or governance constraints shape deployment?",
         ][: max(2, min(5, profile.queries))]
         queries = [
             f"{topic} evidence",
-            f"{topic} adoption outcomes",
+            f"{topic} independent replication",
             f"{topic} risks critique",
             f"{topic} measurement methodology",
         ]
@@ -69,60 +73,63 @@ class DemoEngine:
 
     # -- corpus ------------------------------------------------------------ #
     def documents(self, question: str, profile: DepthProfile) -> list[DemoDocument]:
+        t = self.topic(question)
         rng = _rng(question)
         base = 24 + rng.randint(0, 14)
         label = self.short_question(question)
         corpus_templates = [
             ("Longitudinal field study", "academic", "https://journal.example.edu/research/{slug}-field-study",
-             f"A three-year longitudinal study of 214 organisations examined how teams adopt and "
-             f"govern the practice under review as it moved from pilot programmes into routine "
-             f"workflows. Teams that assigned a named evidence owner reported a {base}% reduction "
-             f"in rework compared with teams that did not. The effect persisted after controlling "
-             f"for organisation size. The authors caution that the sample over-represents firms "
-             f"with existing data-governance functions, which limits how far the result generalises "
-             f"to smaller organisations."),
+             f"A three-year longitudinal study of 214 organisations tracked {t} from pilot "
+             f"programmes into routine use and measured outcomes annually. The largest gains "
+             f"appeared in the second year, after the initial disruption settled, and persisted "
+             f"after controlling for organisation size and budget. Teams that named an accountable "
+             f"owner and fixed the measurement cadence before rollout reported a {base}% reduction "
+             f"in rework. The authors caution that the sample over-represents organisations with "
+             f"existing governance functions, which limits how far the result generalises."),
             ("Cross-sector practitioner survey", "community", "https://practitioners.example.net/survey/{slug}-practice",
-             f"A survey of 1,180 practitioners working on this question found that source "
-             f"traceability was the single largest adoption blocker, cited by 41% of respondents. "
-             f"Only 18% said their organisation had a documented review process for generated "
+             f"A survey of 1,180 practitioners working on {t} found that traceability of evidence "
+             f"was the single largest adoption blocker, cited by 41% of respondents. Only 18% "
+             f"could produce a documented review process for decisions informed by generated "
              f"outputs. Respondents in regulated sectors reported {base + 9}% longer review cycles, "
-             f"largely because audit requirements demanded line-level citations."),
+             f"driven by audit requirements for line-level citations and retrieval dates."),
             ("Vendor benchmark analysis", "surface", "https://benchmarks.example.com/analysis/{slug}-benchmarks",
-             f"An analysis of published vendor benchmarks for this subject found that headline "
-             f"accuracy figures rarely survive contact with domain-specific data. Of 32 benchmark "
-             f"claims, 23 used evaluation sets drawn from the same distribution as the training "
-             f"data. The report argues that procurement teams should require held-out evaluation "
-             f"sets and a documented failure taxonomy before signing contracts."),
+             f"An analysis of published vendor benchmarks relating to {t} found that headline "
+             f"figures rarely survive contact with domain-specific data. Of 32 benchmark claims, "
+             f"23 used evaluation sets drawn from the same distribution as the training data. "
+             f"The report argues that buyers should require held-out evaluation sets, a documented "
+             f"failure taxonomy and independent replication before signing contracts."),
             ("Independent replication", "academic", "https://replication.example.org/replication/{slug}-replication",
-             f"An independent replication of the most-cited result in this evidence base reproduced "
-             f"the direction of the effect but only 54% of its magnitude. The replication used a "
-             f"pre-registered design and a larger sample. Differences were concentrated in "
-             f"organisations with fewer than 50 employees, where the original study had thin "
-             f"coverage. The authors describe the original finding as directionally correct but "
-             f"overstated."),
+             f"An independent replication of the most-cited result on {t} reproduced the direction "
+             f"of the effect but only 54% of its magnitude. The replication used a pre-registered "
+             f"design, a larger sample and outcome measures set before data collection. Differences "
+             f"were concentrated in organisations with fewer than 50 staff, where the original "
+             f"study had thin coverage. The authors describe the original finding as directionally "
+             f"correct but overstated."),
             ("Regulatory review", "surface", "https://regwatch.example.gov/policy/{slug}-regulatory-review",
-             f"A regulatory review across four jurisdictions found convergence on disclosure "
+             f"A regulatory review of {t} across four jurisdictions found convergence on disclosure "
              f"obligations but divergence on liability. Two jurisdictions place responsibility on "
-             f"the deploying organisation; the others allocate it across the supply chain. The "
-             f"review notes that none of the frameworks define acceptable evidence quality, leaving "
-             f"auditors to improvise."),
+             f"the deploying institution; the others allocate it across the supply chain. None of "
+             f"the frameworks define an acceptable evidence-quality standard, leaving auditors to "
+             f"set thresholds case by case."),
             ("Failure-mode postmortem", "community", "https://ops.example.io/postmortem/{slug}-failures",
-             f"An analysis of 57 documented failures in comparable programmes identified three "
-             f"recurring causes: unowned review queues, silent model or pipeline changes, and "
-             f"success metrics that rewarded volume over verified accuracy. In 61% of cases the "
-             f"failure was visible in operational data weeks before it was escalated. The authors "
-             f"recommend instrumenting rework volume as an early-warning signal."),
+             f"An analysis of 57 documented failures in programmes comparable to {t} identified "
+             f"three recurring causes: unowned review queues, silent model or pipeline changes, "
+             f"and success metrics that rewarded volume over verified accuracy. In 61% of cases "
+             f"the failure was visible in operational data weeks before it was escalated. The "
+             f"authors recommend instrumenting rework volume as an early-warning signal."),
             ("Economic evaluation", "academic", "https://economics.example.edu/economics/{slug}-roi",
-             f"A cost study of programmes in this area found that the median intervention recovered "
-             f"its implementation cost in 14 months, but the distribution was wide: the bottom "
-             f"quartile had not recovered cost after three years. Labour savings dominated the "
-             f"upside; review and governance overhead dominated the downside. The study concludes "
-             f"that ROI claims without a review-cost line item are not comparable."),
+             f"A cost study of programmes in this area found that the median intervention around "
+             f"{t} recovered its implementation cost in 14 months, but the distribution was wide: "
+             f"the bottom quartile had not recovered cost after three years. Labour savings "
+             f"dominated the upside; review and governance overhead dominated the downside. The "
+             f"study concludes that return-on-investment claims without a review-cost line item "
+             f"are not comparable across vendors."),
             ("Standards mapping", "surface", "https://standards.example.org/standards/{slug}-mapping",
-             f"A mapping of current practice against existing quality and safety standards found "
-             f"partial overlap with ISO 9001 documentation requirements but no coverage of model "
-             f"versioning. The authors propose a minimum evidence record: source, retrieval date, "
-             f"extraction method, reviewer identity, and the decision the evidence informed."),
+             f"A mapping of current practice around {t} against existing quality and safety "
+             f"standards found partial overlap with ISO 9001 documentation requirements but no "
+             f"coverage of model versioning. The authors propose a minimum evidence record for "
+             f"every consequential claim: source, retrieval date, extraction method, reviewer "
+             f"identity, and the decision the evidence informed."),
         ]
 
         count = max(4, min(len(corpus_templates), profile.sources))
@@ -168,23 +175,24 @@ class DemoEngine:
     # -- synthesis --------------------------------------------------------- #
     def findings(self, question: str, sources: list[Source],
                  texts: dict[str, str]) -> list[Finding]:
+        t = self.topic(question)
         rows = [
-            ("Organisations that assign a named evidence owner see materially less rework.",
-             "S1", 0, ("S6",)),
-            ("Source traceability is the dominant adoption blocker, cited by 41% of practitioners.",
-             "S2", 1, ("S1",)),
-            ("Most published benchmarks use evaluation data drawn from the training distribution.",
-             "S3", 2, ("S4",)),
-            ("Independent replication reproduces direction but only about half the reported effect size.",
-             "S4", 0, ("S3",)),
-            ("Liability rules for generated research outputs diverge across jurisdictions.",
-             "S5", 2, ("S8",)),
-            ("Failures are usually visible in operational data weeks before escalation.",
-             "S6", 1, ("S2",)),
-            ("Median payback is 14 months, but the bottom quartile never recovers cost.",
-             "S7", 0, ("S1",)),
-            ("No current standard covers model versioning in the evidence record.",
-             "S8", 3, ("S5",)),
+            (f"Longitudinal evidence on {t} shows gains concentrating in the second year, "
+             f"after initial disruption settles — not at launch.", "S1", 1, ("S7",)),
+            (f"Traceability is the dominant adoption blocker for {t}, cited by 41% of "
+             f"practitioners; only 18% can document a review process.", "S2", 0, ("S6",)),
+            (f"Most published benchmarks on {t} are drawn from training-distribution data, "
+             f"inflating reported capability.", "S3", 1, ("S4",)),
+            (f"Independent replication of {t} reproduces the direction of the effect but "
+             f"only about half its magnitude.", "S4", 0, ("S3",)),
+            (f"Accountability for {t} diverges across jurisdictions: deployers carry it in "
+             f"two regimes, the supply chain in the others.", "S5", 1, ("S8",)),
+            (f"Failures around {t} are usually visible in operational data weeks before "
+             f"they are escalated.", "S6", 1, ("S2",)),
+            (f"Median payback for {t} is 14 months, but the bottom quartile never "
+             f"recovers cost once review overhead is counted.", "S7", 0, ("S1",)),
+            (f"No current standard covers model versioning in the evidence record for {t}.",
+             "S8", 0, ("S5",)),
         ]
         findings: list[Finding] = []
         for index, (statement, source_id, sentence_index, corroborating) in enumerate(rows, start=1):
@@ -195,22 +203,23 @@ class DemoEngine:
             source_ids = [source_id, *[sid for sid in corroborating if sid in texts]]
             findings.append(Finding(
                 id=f"F{index}", statement=statement,
-                detail="Deterministic demo evidence. Demo mode does not touch the live web.",
+                detail=f"Synthetic demo finding on {t}; quote verified against {source_id} in the demo corpus.",
                 quote=quote, source_ids=source_ids,
                 confidence="medium", tags=["demo"],
             ))
         return findings[:8]
 
     def synthesis(self, question: str) -> Synthesis:
+        t = self.topic(question)
         return Synthesis(
             key_themes=[
-                "Practice is consolidating from ad-hoc experiments into governed, auditable workflows.",
+                f"Practice around {t} is consolidating from ad-hoc experiments into governed, auditable workflows.",
                 "Evidence quality, not raw capability, is the binding constraint on adoption.",
-                "Review overhead is systematically undercounted in ROI claims.",
+                "Review overhead is systematically undercounted in cost claims.",
                 "Independent replication consistently shrinks reported effect sizes.",
             ],
             consensus=[
-                "Traceability and ownership improve outcomes across sectors.",
+                "Traceability and named ownership improve outcomes across sectors.",
                 "Published benchmarks are weaker than they appear.",
                 "Governance cost is real and should be modelled explicitly.",
             ],
@@ -226,9 +235,10 @@ class DemoEngine:
         )
 
     def critique(self, question: str) -> Critique:
+        t = self.topic(question)
         return Critique(
             logical_flaws=[
-                "Several claims treat correlation between governance maturity and outcomes as causal.",
+                f"Several claims about {t} treat correlation between governance maturity and outcomes as causal.",
                 "The 14-month payback figure is a median and hides a long, costly tail.",
             ],
             missing_perspectives=[
@@ -255,36 +265,108 @@ class DemoEngine:
             verdict="Proceed with a bounded pilot and instrumented review costs.",
         )
 
-    def report(self, question: str, sources: list[Source]) -> Report:
-        return Report(
-            title=self.short_question(question),
-            executive_summary=(
-                "The retrieved evidence supports a cautious, instrumented adoption path rather "
-                "than a wholesale shift. The strongest signal across sources is that ownership "
-                "and traceability improve outcomes more reliably than tool choice [S1][S2]. "
-                "Reported gains are real but smaller under independent replication [S4], and "
-                "payback is uneven [S7]. The practical constraint is review capacity, not "
-                "capability."
+    def report(self, question: str, sources: list[Source], style: str = "analytical") -> Report:
+        t = self.topic(question)
+        label = self.short_question(question)
+        titles = {
+            "investigative": f"{label}: What the record actually shows",
+            "rti": f"{label}: Disclosure-ready evidence brief",
+            "briefing": f"{label}: Public-interest briefing",
+        }
+        title = titles.get(style) or label
+
+        summaries = {
+            "investigative": (
+                f"The public record on {t} supports a narrower claim than its promoters make. "
+                f"Longitudinal and independently replicated evidence points the same way — gains "
+                f"are real but arrive late and smaller than headline figures [S1][S4] — while the "
+                f"benchmarks most often quoted were drawn from training-distribution data [S3]. "
+                f"Who bears liability when the system errs remains unsettled across jurisdictions "
+                f"[S5], and the failures that matter were visible in operational data weeks before "
+                f"anyone escalated them [S6]."
             ),
+            "rti": (
+                f"This brief separates what the public record establishes about {t} from what only "
+                f"custodians can disclose. Public, cross-checked evidence supports cautious, "
+                f"instrumented adoption: ownership and traceability improve outcomes more reliably "
+                f"than tool choice [S1][S2], gains shrink under independent replication [S4], and "
+                f"payback is uneven once review costs are counted [S7]. The records that would "
+                f"settle the open questions — decision files, measurement methodology and cost "
+                f"lines — are itemised under Recommendations."
+            ),
+            "briefing": (
+                f"The stakes around {t} are concrete: when review fails, costs land on people "
+                f"with the least capacity to absorb them. The evidence base shows a workable path "
+                f"— named ownership and traceability [S1][S2] — and warns against the shortcut of "
+                f"trusting vendor benchmarks [S3] or unreplicated pilots [S4]. Payback is real for "
+                f"the median programme and illusory for the bottom quartile [S7]; the demands "
+                f"below are sequenced so the benefits reach the median without hiding the tail."
+            ),
+        }
+        summary = summaries.get(style) or (
+            f"The retrieved evidence on {t} supports a cautious, instrumented adoption path "
+            f"rather than a wholesale shift. The strongest signal across sources is that ownership "
+            f"and traceability improve outcomes more reliably than tool choice [S1][S2]. Reported "
+            f"gains are real but smaller under independent replication [S4], and payback is uneven "
+            f"[S7]. The practical constraint is review capacity, not capability."
+        )
+
+        recommendations = {
+            "investigative": [
+                "Obtain the primary record behind the longitudinal finding [S1] and test its measurement cadence before quoting it.",
+                "Put the benchmark claims in [S3] to vendors directly: were evaluation sets held out?",
+                "Request the failure logs behind the 61% late-escalation figure [S6].",
+                "Treat effect sizes in this brief as upper bounds until independently replicated.",
+            ],
+            "rti": [
+                "Request from the regulator: the governing framework and evidence-quality thresholds applied to this area [S5].",
+                "Request from deployers: decision files, review-process documentation and retrieval logs for consequential decisions [S2].",
+                "Request from vendors: held-out evaluation sets, failure taxonomies and total cost incl. review overhead [S3][S7].",
+                "Request version/change logs for models and pipelines, per the minimum evidence record in [S8].",
+            ],
+            "briefing": [
+                "Assign a named evidence owner for every workflow that informs a public decision.",
+                "Require line-level citations and retrieval dates in the evidence log — no exceptions.",
+                "Fund review capacity first; tool licences second.",
+                "Publish failure and rework metrics quarterly so regressions surface early.",
+            ],
+        }.get(style) or [
+            "Assign a named evidence owner for every workflow that informs a decision.",
+            "Require line-level citations and record retrieval dates in the evidence log.",
+            "Instrument review cost and rework volume before scaling.",
+            "Demand held-out evaluation sets from vendors.",
+            "Run a bounded pilot in one jurisdiction before multi-region rollout.",
+        ]
+
+        conclusion_extra = {
+            "investigative": " What would change this conclusion: the primary records behind the top findings, or a pre-registered replication at scale.",
+            "rti": " Disclosure of the records itemised above would convert the directional findings here into auditable facts.",
+            "briefing": " The path is proven enough to act on — cautiously, visibly, and with the costs counted where they fall.",
+        }.get(style, "")
+
+        return Report(
+            title=title,
+            style=style,
+            executive_summary=summary,
             background=(
-                "Organisations evaluating this question face a fragmented evidence base: vendor "
-                "benchmarks, practitioner surveys and a small number of independent studies. "
-                "Each has different incentives and different failure modes, which makes naive "
-                "comparison hazardous."
+                f"Organisations evaluating {t} face a fragmented evidence base: vendor benchmarks, "
+                f"practitioner surveys and a small number of independent studies. Each has different "
+                f"incentives and different failure modes, which makes naive comparison hazardous. "
+                f"The record assembled here spans longitudinal fieldwork, independent replication, "
+                f"regulatory mapping and failure postmortems, so agreements across those lines carry "
+                f"more weight than any single headline figure."
             ),
             analysis=(
-                "Three mechanisms recur. First, named ownership creates accountability for "
-                "evidence quality, which shows up as reduced rework [S1]. Second, traceability "
-                "requirements slow review but catch errors earlier [S2][S6]. Third, benchmark "
-                "selection effects inflate reported capability, so procurement should demand "
-                "held-out evaluation [S3].\n\n"
-                "Cost evidence is bimodal: median payback is attractive, but a substantial "
-                "minority never recovers implementation cost once review overhead is included "
-                "[S7]. Governance frameworks have not converged, and none define acceptable "
-                "evidence quality [S5][S8]."
+                f"Three mechanisms recur. First, named ownership creates accountability for evidence "
+                f"quality, which shows up as reduced rework [S1]. Second, traceability requirements "
+                f"slow review but catch errors earlier [S2][S6]. Third, benchmark selection effects "
+                f"inflate reported capability, so procurement should demand held-out evaluation [S3].\n\n"
+                f"Cost evidence is bimodal: median payback is attractive, but a substantial minority "
+                f"never recovers implementation cost once review overhead is included [S7]. Governance "
+                f"frameworks have not converged, and none define acceptable evidence quality [S5][S8]."
             ),
             key_findings=[
-                "Named evidence ownership reduces rework in longitudinal field data [S1].",
+                f"Longitudinal evidence on {t} shows gains concentrating in year two, after disruption settles [S1].",
                 "Traceability is the top adoption blocker for practitioners [S2].",
                 "Most vendor benchmarks use in-distribution evaluation sets [S3].",
                 "Independent replication reproduces direction but not magnitude [S4].",
@@ -294,22 +376,19 @@ class DemoEngine:
             ],
             critical_perspectives=(
                 "The evidence base over-represents organisations with mature governance and "
-                "under-reports silent failures. Treat effect sizes as upper bounds."
+                "under-reports silent failures. Treat effect sizes as upper bounds, and read the "
+                "vendor-originated figures in this corpus as claims to be tested, not findings."
             ),
             conclusion=(
-                "This direction is worth pursuing where review capacity exists and success can "
-                "be measured at the level of verified decisions rather than volume of output."
+                f"This direction is worth pursuing where review capacity exists and success can be "
+                f"measured at the level of verified decisions rather than volume of output."
+                + conclusion_extra
             ),
-            recommendations=[
-                "Assign a named evidence owner for every workflow that informs a decision.",
-                "Require line-level citations and record retrieval dates in the evidence log.",
-                "Instrument review cost and rework volume before scaling.",
-                "Demand held-out evaluation sets from vendors.",
-                "Run a bounded pilot in one jurisdiction before multi-region rollout.",
-            ],
+            recommendations=recommendations,
             limitations=[
                 "Demo mode uses synthetic evidence for product validation.",
                 "Small organisations are under-represented in the source base.",
+                "Effect sizes cited here are medians; plan for the tail, not the median.",
             ],
             citations=[
                 {"id": s.id, "title": s.title, "url": s.url, "domain": s.domain} for s in sources

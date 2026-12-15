@@ -49,25 +49,25 @@
       and CLI examples bound to the actual origin/path
 
 ## Phase 5.3 — Professional writing engine + audience styles
-- [ ] `RunOptions.report_style`: `analytical | investigative | rti | briefing`
+- [x] `RunOptions.report_style`: `analytical | investigative | rti | briefing`
       - investigative: nut-graf lede, evidence-strength grading, "what would
         change this conclusion", source-waterfall
       - rti: records/information sought, custodian mapping, draft-ready
         request points, exemption-risk notes (generic, jurisdiction-neutral)
       - briefing: problem → evidence → stakes → demands/recommendations,
         activist/policy voice, risks & safeguards
-- [ ] Scribe prompts per style (live) + deterministic fallbacks per style;
+- [x] Scribe prompts per style (live) + deterministic fallbacks per style;
       demo report adapts headings/lede per style
-- [ ] Demo corpus rewritten topic-aware: findings statements are generated
+- [x] Demo corpus rewritten topic-aware: findings statements are generated
       from the question topic across 8 professional angles
       (effectiveness, magnitude/replication, cost, risks, adoption,
       measurement, governance, standards) — no more governance boilerplate
       stapled onto unrelated questions
-- [ ] Report UI upgrade: numbered sections, drop-cap lede, callout boxes
+- [x] Report UI upgrade: numbered sections, drop-cap lede, callout boxes
       (gaps/limitations), verdict/confidence ribbon, source-quality badges
       (peer-reviewed / official / practitioner heuristics by domain)
-- [ ] Composer: report-style select (hero + compact), persisted choice
-- [ ] Tests: style reaches scribe prompt (fake LLM capture), demo findings
+- [x] Composer: report-style select (hero + compact), persisted choice
+- [x] Tests: style reaches scribe prompt (fake LLM capture), demo findings
       mention the topic, fallback sections per style present
 
 ## Phase 5.4 — Incognito / under-the-radar privacy

@@ -27,6 +27,9 @@ export default function Composer({ compact = false }) {
   const [question, setQuestion] = useState('')
   const [depth, setDepth] = useState('standard')
   const [mode, setMode] = useState('auto')
+  const [reportStyle, setReportStyle] = useState(() => {
+    try { return localStorage.getItem('nexus.report_style') || 'analytical' } catch { return 'analytical' }
+  })
   const [tiers, setTiers] = useState(() => new Set(['surface', 'academic', 'code', 'community']))
   const [focused, setFocused] = useState(false)
   const textarea = useRef(null)
@@ -59,7 +62,8 @@ export default function Composer({ compact = false }) {
   async function submit(event) {
     event?.preventDefault()
     if (!question.trim() || starting) return
-    const id = await start({ question, depth, mode, tiers: [...tiers] })
+    try { localStorage.setItem('nexus.report_style', reportStyle) } catch { /* ignore */ }
+    const id = await start({ question, depth, mode, tiers: [...tiers], reportStyle })
     if (id) setQuestion('')
   }
 
@@ -128,6 +132,19 @@ export default function Composer({ compact = false }) {
         </div>
 
         <div className="composer-actions">
+          <select
+            className="mode-select"
+            value={reportStyle}
+            onChange={(event) => setReportStyle(event.target.value)}
+            aria-label="Report style"
+            title="Writing style: analytical, investigative (journalist), RTI-ready, or public-interest briefing"
+          >
+            <option value="analytical">Analytical</option>
+            <option value="investigative">Investigative</option>
+            <option value="rti">RTI-ready</option>
+            <option value="briefing">Briefing</option>
+          </select>
+
           <select
             className="mode-select"
             value={mode}

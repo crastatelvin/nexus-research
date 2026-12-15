@@ -522,7 +522,9 @@ class Analyst(Agent):
                         "You are ANALYST, an evidence extractor. Report only what the passages "
                         "state. Every finding must carry a verbatim quote and the source id of "
                         "the passage it came from. Prefer numbers, named entities, dates and "
-                        "mechanisms. Never invent sources or statistics."
+                        "mechanisms. Write each statement as a precise, falsifiable claim a "
+                        "professional reader can act on; name the population, magnitude and "
+                        "direction where the passage allows. Never invent sources or statistics."
                     ),
                     agent=self.name, run_id=ctx.run_id, temperature=0.1,
                     max_tokens=1100, budget=_budget(ctx),
@@ -716,6 +718,80 @@ class Critic(Agent):
 # --------------------------------------------------------------------------- #
 # SCRIBE
 # --------------------------------------------------------------------------- #
+# --------------------------------------------------------------------------- #
+# report styles (audience-specific writing contracts for SCRIBE)
+# --------------------------------------------------------------------------- #
+STYLE_GUIDES: dict[str, dict[str, str]] = {
+    "analytical": {
+        "label": "Analytical brief",
+        "system": (
+            "Write a neutral, measured analytical brief for a decision-maker. "
+            "Lead with the answer, then evidence, then uncertainty. Quantify wherever "
+            "the sources allow; name magnitudes, dates and custodians precisely."
+        ),
+        "task": (
+            "Structure: a crisp lede in executive_summary, background that frames the "
+            "decision, analysis organised by mechanism (what causes what), key_findings "
+            "as falsifiable numbered statements, critical_perspectives as the strongest "
+            "counter-reading, and recommendations as sequenced next steps."
+        ),
+    },
+    "investigative": {
+        "label": "Investigative report",
+        "system": (
+            "Write as an investigative journalist: nut-graf first, then the record. "
+            "Grade the strength of evidence explicitly (established / reported / claimed). "
+            "Separate what documents show from what interested parties assert. End with "
+            "what would change the conclusion and which records would settle it."
+        ),
+        "task": (
+            "Structure: a nut-graf lede stating the central finding and its confidence, "
+            "a record-by-record analysis distinguishing primary documents from commentary, "
+            "key_findings graded by certainty, critical_perspectives as the strongest "
+            "alternative explanation, recommendations framed as verification steps and "
+            "records to obtain, limitations that name missing custodian-held evidence."
+        ),
+    },
+    "rti": {
+        "label": "RTI-ready brief",
+        "system": (
+            "Write a brief that supports a Right-to-Information style request: precise, "
+            "custodian-oriented and draft-friendly. Identify which records would exist, "
+            "who holds them and in what form, and phrase recommendations as specific "
+            "records to request. Stay jurisdiction-neutral; note exemption risk generically "
+            "without giving legal advice."
+        ),
+        "task": (
+            "Structure: executive_summary stating what is knowable publicly vs held by "
+            "custodians, background on the decision chain, analysis mapping each open "
+            "question to the record that answers it, key_findings as established facts, "
+            "recommendations as numbered records-to-request (custodian, record, period, "
+            "form), limitations noting what only disclosure can resolve."
+        ),
+    },
+    "briefing": {
+        "label": "Advocacy briefing",
+        "system": (
+            "Write a public-interest advocacy brief: problem first, human stakes made "
+            "concrete through evidence, then a clear ask. Keep every claim cited and "
+            "honest about uncertainty — credibility is the asset. Recommendations are "
+            "imperative and sequenced."
+        ),
+        "task": (
+            "Structure: executive_summary that opens on the problem and the cost of "
+            "inaction, background, analysis by stake and mechanism, key_findings tied to "
+            "who is affected, critical_perspectives addressing the strongest objections "
+            "fairly, recommendations as demands/next steps with owners and timeframes, "
+            "limitations stated plainly."
+        ),
+    },
+}
+
+
+def style_guide(ctx: ResearchContext) -> dict[str, str]:
+    return STYLE_GUIDES.get(ctx.options.report_style or "analytical", STYLE_GUIDES["analytical"])
+
+
 class Scribe(Agent):
     name = "SCRIBE"
     stage = "scribe"
@@ -725,7 +801,7 @@ class Scribe(Agent):
         await self.progress("writing", "Drafting the brief…", 0.1)
 
         if ctx.mode == "demo":
-            ctx.report = ctx.demo.report(ctx.question, ctx.sources)
+            ctx.report = ctx.demo.report(ctx.question, ctx.sources, style=ctx.options.report_style)
             await self.progress("complete", "Brief ready (demo).", 1.0)
             return
 
@@ -733,10 +809,11 @@ class Scribe(Agent):
             out = await ctx.llm.generate_json(
                 schema=ReportOut, prompt=self._prompt(),
                 system=(
-                    "You are SCRIBE, writing for a decision-maker. Conclusion first. "
-                    "Every factual claim must carry an inline citation like [S3]. "
+                    "You are SCRIBE. Every factual claim must carry an inline citation like [S3]. "
                     "Use only the supplied findings; if the evidence is thin, say so. "
-                    "No filler, no hedging language, no invented numbers."
+                    "No filler, no invented numbers. Professional register throughout: "
+                    "precise nouns, active verbs, numbers with units and dates. "
+                    + style_guide(ctx)["system"]
                 ),
                 agent=self.name, run_id=ctx.run_id, temperature=0.25,
                 max_tokens=1800, budget=_budget(ctx),
@@ -798,11 +875,13 @@ class Scribe(Agent):
             "Write the brief with: title, executive_summary (4–6 sentences), background, "
             "analysis (3–5 paragraphs with mechanisms and numbers), key_findings (5–7 numbered, "
             "each citing [S#]), critical_perspectives, conclusion, recommendations (4–6 actionable), "
-            "limitations (2–4). Cite every empirical claim."
+            "limitations (2–4). Cite every empirical claim. "
+            f"House style ({style_guide(ctx)['label']}): {style_guide(ctx)['task']}"
         )
 
     def _finalize(self, report: Report) -> Report:
         ctx = self.ctx
+        report.style = ctx.options.report_style or "analytical"
         valid = {source.id for source in ctx.sources}
 
         def clean(text: str) -> str:
@@ -1017,19 +1096,45 @@ def _report_fallback(ctx: ResearchContext, reason: str) -> Report:
     if synthesis.gaps:
         analysis_parts.append("Gaps: " + "; ".join(synthesis.gaps[:3]) + ".")
 
+    style = ctx.options.report_style or "analytical"
+    titles = {
+        "investigative": "Investigation Brief",
+        "rti": "RTI-Ready Brief",
+        "briefing": "Public-Interest Briefing",
+    }
+    recs = {
+        "rti": [
+            "Request the underlying records for each key finding from their custodians (see Sources).",
+            "Ask for the decision file, measurement methodology and cost lines behind headline figures.",
+            "Treat unsupported quotes as leads for disclosure, not evidence.",
+        ],
+        "investigative": [
+            "Obtain the primary record behind the highest-impact finding before publishing.",
+            "Put the central claim to the affected institutions for response.",
+            "Treat unsupported quotes as leads, not evidence.",
+        ],
+        "briefing": [
+            "Verify the highest-impact finding against its primary source before campaigning on it.",
+            "Name the owner and deadline for each recommendation.",
+            "Re-run with a larger source budget before acting.",
+        ],
+    }
+    conclusion = critique.verdict or "Evidence is insufficient for a firm conclusion."
+    if style == "investigative":
+        conclusion += " What would change this conclusion: the primary records behind the top findings."
     return Report(
-        title=f"Research Brief: {ctx.question[:90]}",
+        title=f"{titles.get(style, 'Research Brief')}: {ctx.question[:90]}",
         executive_summary=_summary_from_findings(ctx),
         background=f"Automated draft unavailable ({reason}). This brief is assembled directly "
                    f"from verified findings across {len(sources)} sources.",
         analysis="\n\n".join(analysis_parts) or "No synthesis available.",
         key_findings=key_findings,
         critical_perspectives=critique.justification or "No critique available.",
-        conclusion=critique.verdict or "Evidence is insufficient for a firm conclusion.",
-        recommendations=[
+        conclusion=conclusion,
+        recommendations=recs.get(style, [
             "Verify the highest-impact finding against its primary source.",
             "Treat unsupported quotes as leads, not evidence.",
             "Re-run with a larger source budget before acting.",
-        ],
+        ]),
         limitations=[reason, "Generated without a model-written synthesis."],
     )
