@@ -2501,3 +2501,4 @@ ul, ol {
 }
 .followup-row input:focus { outline: none; border-color: color-mix(in oklab, var(--accent) 55%, transparent); }
 @media (max-width: 880px) { .compare-grid { grid-template-columns: 1fr; } }
+.settings-h { font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-faint); margin-bottom: 6px; }

@@ -45,7 +45,7 @@ from .db import Store
 from .demo import DemoEngine
 from .events import EventBus
 from .export import to_bibtex, to_bundle, to_csv, to_json, to_markdown
-from .llm import LLMRouter
+from .llm import LLMRouter, discover_local_providers
 from .models import AgentEvent, ResearchRequest, ResearchResult, RunOptions, StartResponse
 from pydantic import BaseModel, Field
 from .net import HttpClient
@@ -196,6 +196,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         http = HttpClient(settings, store)
         await http.start()
         bus = EventBus(store)
+        if settings.local_model_scan:
+            discovered = await discover_local_providers(settings, http._client)  # type: ignore[arg-type]
+            if discovered:
+                settings.providers = sorted(
+                    [*settings.providers, *discovered], key=lambda p: p.priority,
+                )
+                logger.info("discovered local provider(s): %s",
+                            ", ".join(p.name for p in discovered))
         llm = LLMRouter(settings, http._client, bus, store)  # type: ignore[arg-type]
         await llm.probe()
         search = SearchAggregator(settings, http, store)

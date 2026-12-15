@@ -243,6 +243,51 @@ class ProviderState:
         return self.config.name
 
 
+LOCAL_CANDIDATES = (
+    ("ollama", "http://127.0.0.1:11434/v1"),
+    ("lm-studio", "http://127.0.0.1:1234/v1"),
+    ("vllm", "http://127.0.0.1:8000/v1"),
+    ("llama.cpp", "http://127.0.0.1:8080/v1"),
+)
+
+
+async def discover_local_providers(settings: Settings, client: httpx.AsyncClient) -> list[ProviderConfig]:
+    """Probe well-known local runtimes; register whatever answers /models.
+
+    Names/bases already configured explicitly always win. Discovery is
+    best-effort and time-boxed so a silent port never stalls boot.
+    """
+    existing_names = {p.name for p in settings.providers}
+    existing_bases = {p.base_url.rstrip("/") for p in settings.providers}
+    candidates = [
+        (name, base) for name, base in LOCAL_CANDIDATES
+        if name not in existing_names and base.rstrip("/") not in existing_bases
+    ]
+    if not candidates:
+        return []
+
+    async def _probe(name: str, base: str):
+        try:
+            response = await client.get(f"{base}/models", timeout=1.2)
+            if response.status_code >= 400:
+                return None
+            models = parse_models(
+                ProviderConfig(name=name, base_url=base, model="x"), response.json(),
+            )
+        except Exception:  # noqa: BLE001 - closed port is the common case
+            return None
+        if not models:
+            return None
+        return ProviderConfig(
+            name=name, base_url=base, api_key="local", kind="openai",
+            model=models[0], timeout=180.0, json_mode=False,
+            priority=40 + len(LOCAL_CANDIDATES),
+        )
+
+    found = await asyncio.gather(*(_probe(name, base) for name, base in candidates))
+    return [item for item in found if item is not None]
+
+
 class LLMRouter:
     def __init__(self, settings: Settings, client: httpx.AsyncClient, bus: EventBus | None = None,
                  store=None):
@@ -365,6 +410,7 @@ class LLMRouter:
                 "model": state.config.model,
                 "models": state.config.models,
                 "base_url": state.config.base_url,
+                "local": _is_local_url(state.config.base_url),
                 "available": state.healthy and state.breaker.available(),
                 "healthy": state.healthy,
                 "calls": state.calls,

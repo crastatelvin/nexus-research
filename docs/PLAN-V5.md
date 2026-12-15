@@ -21,17 +21,17 @@
   mobile topbar crowded (fixed dot-chip), several hover-only affordances.
 
 ## Phase 5.1 — Local model support (discovery + presets + UI)
-- [ ] Startup scan (`NEXUS_LOCAL_MODEL_SCAN`, default on): parallel probe of
+- [x] Startup scan (`NEXUS_LOCAL_MODEL_SCAN`, default on): parallel probe of
       Ollama :11434, LM Studio :1234, vLLM :8000, llama.cpp :8080
       (`/v1/models`); auto-register healthy endpoints as providers
       (priority 40+, first advertised model, per-agent overrides preserved)
-- [ ] Env presets: `LMSTUDIO_BASE_URL`, `VLLM_BASE_URL`, `LLAMACPP_BASE_URL`,
+- [x] Env presets: `LMSTUDIO_BASE_URL`, `VLLM_BASE_URL`, `LLAMACPP_BASE_URL`,
       `OLLAMA_HOST` register even without scan hits / model lists
-- [ ] `GET /api/providers` marks `local: true` for loopback bases; Settings
+- [x] `GET /api/providers` marks `local: true` for loopback bases; Settings
       gains a "Local models" section listing discovered locals + their
       advertised models (from the test flow) and Test buttons
-- [ ] Ollama native-config friendliness: base URL normalization (`/v1`)
-- [ ] Tests: scan parser against fake transports (found/not-found/malformed),
+- [x] Ollama native-config friendliness: base URL normalization (`/v1`)
+- [x] Tests: scan parser against fake transports (found/not-found/malformed),
       preset registration from env
 
 ## Phase 5.2 — MCP server + CLI (for other agents)

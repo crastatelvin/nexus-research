@@ -200,6 +200,37 @@ def _providers_from_env() -> list[ProviderConfig]:
             azure_api_version=_str("AZURE_OPENAI_API_VERSION") or "2024-10-21",
         ))
 
+    # Local-runtime env presets (model name required; startup scan fills
+    # these automatically when the endpoint answers /models).
+    local_presets = (
+        ("lm-studio", "LMSTUDIO_BASE_URL", "LMSTUDIO_MODEL", "http://127.0.0.1:1234/v1"),
+        ("vllm", "VLLM_BASE_URL", "VLLM_MODEL", ""),
+        ("llama.cpp", "LLAMACPP_BASE_URL", "LLAMACPP_MODEL", ""),
+    )
+    for name, base_env, model_env, default_base in local_presets:
+        if name in {p.name for p in providers}:
+            continue
+        base = _str(base_env) or default_base
+        model = _str(model_env)
+        if base and model:
+            providers.append(ProviderConfig(
+                name=name, base_url=base.rstrip("/"), api_key="local",
+                model=model, timeout=180.0, json_mode=False, priority=45,
+            ))
+
+    ollama_host = _str("OLLAMA_HOST")
+    if ollama_host and "ollama" not in {p.name for p in providers}:
+        host_base = ollama_host.rstrip("/")
+        if not host_base.startswith("http"):
+            host_base = f"http://{host_base}"
+        if "/v1" not in host_base:
+            host_base = f"{host_base}/v1"
+        providers.append(ProviderConfig(
+            name="ollama", base_url=host_base, api_key="ollama",
+            model=_str("OLLAMA_MODEL") or _str("NEXUS_OLLAMA_MODEL") or "qwen2.5:14b",
+            timeout=180.0, json_mode=False, priority=44,
+        ))
+
     if _bool("NEXUS_OLLAMA_ENABLED", False):
         providers.append(ProviderConfig(
             name="ollama",
@@ -235,6 +266,7 @@ class Settings:
 
     # providers
     providers: list[ProviderConfig] = field(default_factory=list)
+    local_model_scan: bool = True
     llm_retries: int = 2
     llm_temperature: float = 0.2
 
@@ -303,6 +335,7 @@ class Settings:
             max_body_bytes=_int("NEXUS_MAX_BODY_BYTES", 2 * 1024 * 1024),
             max_concurrent_runs=_int("NEXUS_MAX_CONCURRENT_RUNS", 4),
             providers=_providers_from_env(),
+            local_model_scan=_bool("NEXUS_LOCAL_MODEL_SCAN", True),
             llm_retries=_int("NEXUS_LLM_RETRIES", 2),
             llm_temperature=_float("NEXUS_LLM_TEMPERATURE", 0.2),
             user_agent=_str("NEXUS_USER_AGENT", "NEXUS-Research/4.0 (+https://github.com/crastatelvin/nexus-research)"),

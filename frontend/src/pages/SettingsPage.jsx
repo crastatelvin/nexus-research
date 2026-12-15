@@ -6,6 +6,66 @@ import { Badge, Glass, Icon, Spinner } from '../components/ui.jsx'
 
 const KIND_TONE = { openai: 'info', anthropic: 'medium', gemini: 'ok', cohere: 'muted', azure: 'info' }
 
+function ProviderCard({ provider, index, result, testing, onTest }) {
+  const isTesting = testing === provider.name
+  const healthy = result ? result.ok : provider.available
+  return (
+    <Glass className="provider-card" sheen style={{ animationDelay: `${index * 70}ms` }}>
+      <div className="provider-top">
+        <span className="conn-dot" style={{ background: healthy ? 'var(--ok)' : 'var(--bad)', width: 9, height: 9 }} />
+        <span className="provider-name">{provider.name}</span>
+        <Badge tone={KIND_TONE[provider.kind] || 'muted'} plain>{provider.kind || 'openai'}</Badge>
+        {provider.local ? <Badge tone="ok" plain>local</Badge> : null}
+        <span className="provider-model">{provider.model}</span>
+      </div>
+
+      <div className="provider-meta">
+        <span className="chip-static">{provider.base_url}</span>
+        <span className="chip-static">{formatNumber(provider.calls || 0)} calls</span>
+        <span className="chip-static">{formatNumber((provider.tokens_in || 0) + (provider.tokens_out || 0))} tokens</span>
+        {provider.errors ? <span className="chip-static" style={{ color: 'var(--bad)' }}>{provider.errors} errors</span> : null}
+      </div>
+
+      {Object.keys(provider.models || {}).length ? (
+        <div className="provider-meta">
+          {Object.entries(provider.models).map(([agent, model]) => (
+            <span key={agent} className="chip-static">{agent}: {model}</span>
+          ))}
+        </div>
+      ) : null}
+
+      {result ? (
+        <div className={`test-result ${result.ok ? 'ok' : 'bad'}`} role="status">
+          {result.ok ? (
+            <>
+              <Icon name="check" size={14} />
+              <span>
+                Healthy · generation {result.test?.latency_ms ?? '—'}ms
+                {result.models_count ? ` · ${result.models_count} models listed` : ''}
+              </span>
+            </>
+          ) : (
+            <>
+              <Icon name="alert" size={14} />
+              <span>{result.error || 'Test failed'}</span>
+            </>
+          )}
+          {result.models_sample?.length ? (
+            <span className="test-models">{result.models_sample.join(' · ')}</span>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="provider-actions">
+        <button type="button" className="btn primary sm" onClick={() => onTest(provider.name)} disabled={isTesting}>
+          {isTesting ? <Spinner size={13} /> : <Icon name="zap" size={13} />}
+          {isTesting ? 'Testing…' : 'Test provider'}
+        </button>
+      </div>
+    </Glass>
+  )
+}
+
 export default function SettingsPage() {
   const notify = useStore((s) => s.actions.notify)
   const [providers, setProviders] = useState([])
@@ -48,6 +108,25 @@ export default function SettingsPage() {
     }
   }
 
+  const localProviders = providers.filter((p) => p.local)
+  const cloudProviders = providers.filter((p) => !p.local)
+
+  function section(title, blurb, list, offset = 0) {
+    if (!list.length) return null
+    return (
+      <div key={title}>
+        <h2 className="settings-h">{title}</h2>
+        {blurb ? <p className="settings-sub" style={{ marginBottom: 12 }}>{blurb}</p> : null}
+        <div className="provider-grid">
+          {list.map((provider, i) => (
+            <ProviderCard key={provider.name} provider={provider} index={offset + i}
+                          result={results[provider.name]} testing={testing} onTest={test} />
+          ))}
+        </div>
+      </div>
+    )
+  }
+
   return (
     <section className="settings-wrap">
       <div className="settings-head">
@@ -55,8 +134,8 @@ export default function SettingsPage() {
           <div className="kicker">Settings</div>
           <h1 className="settings-title">Model providers</h1>
           <p className="settings-sub">
-            Every configured LLM endpoint — OpenAI-compatible, Anthropic, Gemini, Cohere and Azure.
-            Keys live only in server env vars and are never shown here.
+            Every configured LLM endpoint — cloud APIs and auto-discovered local runtimes
+            (Ollama, LM Studio, vLLM, llama.cpp). Keys never leave the server env.
           </p>
         </div>
         <button type="button" className="btn sm" onClick={load} disabled={loading}>
@@ -79,82 +158,36 @@ export default function SettingsPage() {
         <Glass className="empty" sheen>
           <span className="glyph">◇</span>
           <span>
-            <strong>No providers configured.</strong>
+            <strong>No providers configured or discovered.</strong>
             <br />
-            The app is running in demo mode. Add a key in <code className="inline-code">backend/.env</code> — e.g.{' '}
+            Add a cloud key in <code className="inline-code">backend/.env</code> (
             <code className="inline-code">ANTHROPIC_API_KEY</code>,{' '}
             <code className="inline-code">GEMINI_API_KEY</code>,{' '}
-            <code className="inline-code">GROQ_API_KEY</code>, or a{' '}
-            <code className="inline-code">NEXUS_PROVIDERS</code> JSON array — then restart the server.
+            <code className="inline-code">GROQ_API_KEY</code>…), or start a local runtime —
+            Ollama (<code className="inline-code">:11434</code>), LM Studio (
+            <code className="inline-code">:1234</code>), vLLM (
+            <code className="inline-code">:8000</code>) — and restart; locals are auto-discovered at boot.
           </span>
         </Glass>
       ) : (
-        <div className="provider-grid">
-          {providers.map((provider, index) => {
-            const result = results[provider.name]
-            const isTesting = testing === provider.name
-            const healthy = result ? result.ok : provider.available
-            return (
-              <Glass
-                key={provider.name}
-                className="provider-card"
-                sheen
-                style={{ animationDelay: `${index * 70}ms` }}
-              >
-                <div className="provider-top">
-                  <span className="conn-dot" style={{ background: healthy ? 'var(--ok)' : 'var(--bad)', width: 9, height: 9 }} />
-                  <span className="provider-name">{provider.name}</span>
-                  <Badge tone={KIND_TONE[provider.kind] || 'muted'} plain>{provider.kind || 'openai'}</Badge>
-                  <span className="provider-model">{provider.model}</span>
-                </div>
-
-                <div className="provider-meta">
-                  <span className="chip-static">{provider.base_url}</span>
-                  <span className="chip-static">{formatNumber(provider.calls || 0)} calls</span>
-                  <span className="chip-static">{formatNumber((provider.tokens_in || 0) + (provider.tokens_out || 0))} tokens</span>
-                  {provider.errors ? <span className="chip-static" style={{ color: 'var(--bad)' }}>{provider.errors} errors</span> : null}
-                </div>
-
-                {Object.keys(provider.models || {}).length ? (
-                  <div className="provider-meta">
-                    {Object.entries(provider.models).map(([agent, model]) => (
-                      <span key={agent} className="chip-static">{agent}: {model}</span>
-                    ))}
-                  </div>
-                ) : null}
-
-                {result ? (
-                  <div className={`test-result ${result.ok ? 'ok' : 'bad'}`} role="status">
-                    {result.ok ? (
-                      <>
-                        <Icon name="check" size={14} />
-                        <span>
-                          Healthy · generation {result.test?.latency_ms ?? '—'}ms
-                          {result.models_count ? ` · ${result.models_count} models listed` : ''}
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <Icon name="alert" size={14} />
-                        <span>{result.error || 'Test failed'}</span>
-                      </>
-                    )}
-                    {result.models_sample?.length ? (
-                      <span className="test-models">{result.models_sample.join(' · ')}</span>
-                    ) : null}
-                  </div>
-                ) : null}
-
-                <div className="provider-actions">
-                  <button type="button" className="btn primary sm" onClick={() => test(provider.name)} disabled={isTesting}>
-                    {isTesting ? <Spinner size={13} /> : <Icon name="zap" size={13} />}
-                    {isTesting ? 'Testing…' : 'Test provider'}
-                  </button>
-                </div>
-              </Glass>
-            )
-          })}
-        </div>
+        <>
+          {section('Cloud providers', null, cloudProviders)}
+          {section(
+            'Local models',
+            'Discovered on this machine at startup. Test one to list every model the runtime is serving.',
+            localProviders, cloudProviders.length,
+          )}
+          {!localProviders.length ? (
+            <Glass className="empty" style={{ padding: '28px 24px' }}>
+              <span className="glyph">◎</span>
+              <span>
+                No local runtime answered on :11434 / :1234 / :8000 / :8080.
+                Start Ollama or LM Studio and restart the server (or set{' '}
+                <code className="inline-code">NEXUS_LOCAL_MODEL_SCAN=false</code> to skip scanning).
+              </span>
+            </Glass>
+          ) : null}
+        </>
       )}
 
       <Glass className="provider-card" sheen>
