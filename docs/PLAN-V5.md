@@ -35,15 +35,15 @@
       preset registration from env
 
 ## Phase 5.2 — MCP server + CLI (for other agents)
-- [ ] `backend/nexus/mcp_server.py`: stdio JSON-RPC MCP server
+- [x] `backend/nexus/mcp_server.py`: stdio JSON-RPC MCP server
       (initialize, ping, tools/list, tools/call) — no new deps (httpx sync)
   - tools: `nexus_research` (start + optional wait), `nexus_run_status`,
     `nexus_run_result`, `nexus_list_runs`, `nexus_export`, `nexus_providers`,
     `nexus_health`
   - auth via `NEXUS_API_KEY` env / `NEXUS_API_BASE` (default 127.0.0.1:8000)
-- [ ] `backend/nexus/cli.py`: `python -m nexus.cli {health,providers,run,list,status,export}`
+- [x] `backend/nexus/cli.py`: `python -m nexus.cli {health,providers,run,list,status,export}`
       with `--wait`, `--format`, `--out`; exit codes reflect failures
-- [ ] Tests: MCP handshake + tools/list/call against a stub API client;
+- [x] Tests: MCP handshake + tools/list/call against a stub API client;
       CLI parser + a run/status round-trip against TestClient-backed stub
 - [ ] Access page (`#/access`) with copyable MCP config (Claude Code/Cursor)
       and CLI examples bound to the actual origin/path
