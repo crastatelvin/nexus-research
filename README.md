@@ -24,6 +24,8 @@
 <img src="https://api.gitlytics.dev/api/badge/static.svg?label=Ollama&message=local&logo=ollama&variant=glass&theme=gitlytics-dark&shape=pill&label_color=18202f&value_color=2f6fed" height="28" alt="Ollama local"/>
 <img src="https://api.gitlytics.dev/api/badge/static.svg?label=GitHub&message=repo&logo=github&variant=glass&theme=gitlytics-dark&shape=pill&label_color=18202f&value_color=2f6fed" height="28" alt="GitHub repo"/>
 
+**🌐 Live:** https://nexus-research-crastatelvin.fly.dev — register, add your own key (BYOK) in Settings, run research.
+
 > **NEXUS turns a question into a cited, verified brief.** A deterministic five-stage spine
 > (SCOUT → ANALYST → VERIFIER → CRITIC → SCRIBE) is augmented by a **swarm of ReAct researcher
 > agents** that fan out across surface, academic, code, community and onion tiers. Every quote is

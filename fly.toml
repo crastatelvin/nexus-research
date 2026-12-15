@@ -2,7 +2,7 @@
 # Deploy: fly launch --copy-config  (or flyctl deploy) after `fly tokens create deploy`
 # Secrets (optional global provider):  fly secrets set NEXUS_PROVIDERS='[...]'
 # Note: with BYOK, the server needs NO global key — every user brings their own.
-app = "nexus-research"
+app = "nexus-research-crastatelvin"
 primary_region = "sin"
 
 [build]
@@ -27,6 +27,14 @@ primary_region = "sin"
   auto_stop_machines = "stop"
   auto_start_machines = true
   min_machines_running = 0
+
+  [[services.ports]]
+    port = 80
+    handlers = ["http"]
+
+  [[services.ports]]
+    port = 443
+    handlers = ["tls", "http"]
 
   [[services.vm]]
     cpu_kind = "shared"
