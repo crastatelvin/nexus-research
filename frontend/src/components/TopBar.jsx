@@ -60,6 +60,10 @@ export default function TopBar() {
           <Icon name="history" />
         </a>
 
+        <a className="icon-btn" href="#/settings" aria-label="Settings" title="Provider settings">
+          <Icon name="gear" />
+        </a>
+
         <button
           type="button"
           className="icon-btn"

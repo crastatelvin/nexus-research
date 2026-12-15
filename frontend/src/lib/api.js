@@ -61,6 +61,8 @@ async function request(path, { method = 'GET', body, signal } = {}) {
 export const api = {
   config: () => request('/api/config'),
   health: () => request('/api/health'),
+  providers: () => request('/api/providers'),
+  testProvider: (name) => request(`/api/providers/${encodeURIComponent(name)}/test`, { method: 'POST' }),
   createRun: (payload) => request('/api/runs', { method: 'POST', body: payload }),
   getRun: (id) => request(`/api/runs/${encodeURIComponent(id)}`),
   listRuns: (limit = 24) => request(`/api/runs?limit=${limit}`),

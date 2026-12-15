@@ -22,23 +22,23 @@ states), responsive + reduced-motion respected, no console errors.
 
 ## Phase 1 — Providers: all kinds + testing harness
 Backend:
-- [ ] `ProviderConfig.kind` (`openai|anthropic|gemini|cohere|azure`) + `api_key_env` support, backwards-compatible with v3 config
-- [ ] Env presets: `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`/`GEMINI_API_KEY`, `COHERE_API_KEY`, `AZURE_OPENAI_API_KEY` (+ `*_MODEL` overrides) auto-register when no `NEXUS_PROVIDERS`
-- [ ] Adapter payload builders + response parsers + usage parsers per kind in `llm.py`
-- [ ] Per-kind auth headers (Bearer / `x-api-key`+version / `x-goog-api-key` / `api-key`)
-- [ ] `LLMRouter.list_models(name)` per kind (best-effort discovery)
-- [ ] `LLMRouter.test_provider(name)` → reachability, model list, tiny JSON smoke, latency, token usage, masked errors
-- [ ] `probe()` extended: local *and* remote providers marked healthy/unhealthy at startup
-- [ ] `GET /api/providers` (no secrets, masked) + `POST /api/providers/{name}/test`
-- [ ] `scripts/probe_providers.py` CLI (exit code reflects failures)
-- [ ] Unit tests: MockTransport fixtures per adapter (request shape + response parse + usage), failover still intact
+- [x] `ProviderConfig.kind` (`openai|anthropic|gemini|cohere|azure`) + `api_key_env` support, backwards-compatible with v3 config
+- [x] Env presets: `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`/`GEMINI_API_KEY`, `COHERE_API_KEY`, `AZURE_OPENAI_API_KEY` (+ `*_MODEL` overrides) auto-register when no `NEXUS_PROVIDERS`
+- [x] Adapter payload builders + response parsers + usage parsers per kind in `llm.py`
+- [x] Per-kind auth headers (Bearer / `x-api-key`+version / `x-goog-api-key` / `api-key`)
+- [x] `LLMRouter.list_models(name)` per kind (best-effort discovery)
+- [x] `LLMRouter.test_provider(name)` → reachability, model list, tiny JSON smoke, latency, token usage, masked errors
+- [x] `probe()` extended: local *and* remote providers marked healthy/unhealthy at startup
+- [x] `GET /api/providers` (no secrets, masked) + `POST /api/providers/{name}/test`
+- [x] `scripts/probe_providers.py` CLI (exit code reflects failures)
+- [x] Unit tests: MockTransport fixtures per adapter (request shape + response parse + usage), failover still intact
 
 Frontend:
-- [ ] Settings page (`#/settings`, glass): provider cards (kind badge, model, health dot, calls/tokens), **Test** button with spinner + result toast/inline report, model list
-- [ ] TopBar gear nav entry; route registered
+- [x] Settings page (`#/settings`, glass): provider cards (kind badge, model, health dot, calls/tokens), **Test** button with spinner + result toast/inline report, model list
+- [x] TopBar gear nav entry; route registered
 
 Verify:
-- [ ] Backend tests green; frontend tests green; build clean
+- [x] Backend tests green; frontend tests green; build clean
 - [ ] Live smoke: probe CLI against configured (unreachable) provider reports failure cleanly; demo run unaffected
 
 ## Phase 2 — Auth: login / logout / users

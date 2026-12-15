@@ -264,6 +264,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "uptime_seconds": int(time.time() - app.state.started_at),
         }
 
+    @api.get("/providers")
+    async def providers():
+        return {"providers": app.state.llm.status()}
+
+    @api.post("/providers/{name}/test")
+    async def test_provider(name: str):
+        result = await app.state.llm.test_provider(name)
+        if result.get("error") and "unknown provider" in result["error"]:
+            raise HTTPException(status_code=404, detail=result["error"])
+        return result
+
     @api.post("/runs", response_model=StartResponse, status_code=202)
     async def create_run(payload: ResearchRequest):
         options = payload.resolved_options()

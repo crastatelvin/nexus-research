@@ -7,6 +7,7 @@ import CommandPalette from './components/CommandPalette.jsx'
 import LandingPage from './pages/LandingPage.jsx'
 import RunPage from './pages/RunPage.jsx'
 import HistoryPage from './pages/HistoryPage.jsx'
+import SettingsPage from './pages/SettingsPage.jsx'
 
 export default function App() {
   const route = useRoute()
@@ -49,6 +50,7 @@ export default function App() {
         {route.name === 'landing' ? <LandingPage /> : null}
         {route.name === 'run' ? <RunPage key={route.id} runId={route.id} /> : null}
         {route.name === 'history' ? <HistoryPage /> : null}
+        {route.name === 'settings' ? <SettingsPage /> : null}
       </main>
 
       <CommandPalette />

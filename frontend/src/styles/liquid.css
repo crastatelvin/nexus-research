@@ -2390,3 +2390,24 @@ ul, ol {
 .doc-section ul li > .rich { min-width: 0; }
 .doc-section ol li .rich p,
 .doc-section ul li .rich p { font-size: inherit; line-height: inherit; color: inherit; margin: 0; }
+
+/* ───────────────────────── settings / providers ──────────────────────── */
+.settings-wrap { padding-top: 28px; display: flex; flex-direction: column; gap: 18px; animation: rise 0.55s var(--ease-out) both; }
+.settings-head { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.settings-head > div { flex: 1; min-width: 240px; }
+.settings-title { font-size: clamp(28px, 4vw, 44px); letter-spacing: -0.035em; font-weight: 660; margin: 2px 0 6px; }
+.settings-sub { color: var(--ink-dim); font-size: 14px; line-height: 1.55; max-width: 640px; }
+.provider-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+.provider-card { padding: 20px; display: flex; flex-direction: column; gap: 12px; transition: transform 0.35s var(--ease-spring), box-shadow 0.35s var(--ease-out); animation: rise 0.5s var(--ease-out) both; }
+.provider-card:hover { transform: translateY(-3px); }
+.provider-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.provider-name { font-size: 16px; font-weight: 640; letter-spacing: -0.01em; }
+.provider-model { margin-left: auto; font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 45%; }
+.provider-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+.provider-actions { margin-top: auto; padding-top: 4px; }
+.test-result { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: var(--radius-sm); font-size: 12.5px; border: 1px solid var(--hairline); }
+.test-result.ok { color: var(--ok); background: color-mix(in oklab, var(--ok) 8%, transparent); border-color: color-mix(in oklab, var(--ok) 25%, transparent); }
+.test-result.bad { color: var(--bad); background: color-mix(in oklab, var(--bad) 8%, transparent); border-color: color-mix(in oklab, var(--bad) 25%, transparent); }
+.test-models { flex-basis: 100%; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 660px) { .provider-grid { grid-template-columns: 1fr; } }

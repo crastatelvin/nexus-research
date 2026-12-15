@@ -1,8 +1,9 @@
 """LLM routing with failover, JSON repair, circuit breaking and accounting.
 
-The app speaks one dialect: OpenAI-compatible ``/chat/completions``. That covers
-Groq, OpenRouter, Together, Cerebras, vLLM, Ollama, LM Studio and the local
-gemini-web2api proxy, so a single client with a provider list is enough.
+Wire formats live in ``providers.py`` (OpenAI-compatible, Anthropic, Gemini,
+Cohere, Azure). The OpenAI-compatible shape alone covers Groq, OpenRouter,
+Together, Cerebras, vLLM, Ollama, LM Studio and the local gemini-web2api
+proxy; the native adapters cover the rest.
 
 Reliability is layered:
 
@@ -30,10 +31,25 @@ from pydantic import BaseModel, ValidationError
 
 from .config import ProviderConfig, Settings
 from .events import EventBus
+from .providers import (
+    build_payload,
+    endpoint_url,
+    extract_text,
+    extract_usage,
+    headers_for,
+    models_url,
+    normalize_kind,
+    parse_models,
+)
 
 logger = logging.getLogger("nexus.llm")
 
 SchemaT = TypeVar("SchemaT", bound=BaseModel)
+
+
+class _ProbeModel(BaseModel):
+    ok: bool = True
+    message: str = ""
 
 
 class LLMError(RuntimeError):
@@ -248,17 +264,23 @@ class LLMRouter:
         return any(state.healthy and state.breaker.available() for state in self._states)
 
     async def probe(self) -> None:
-        """Mark unreachable *local* providers as down so `auto` mode degrades to demo."""
+        """Mark unreachable providers as down so `auto` mode degrades to demo.
+
+        Local providers get a short timeout (they should answer instantly);
+        remote providers are probed via their models endpoint and flipped
+        unhealthy only on hard failures.
+        """
         for state in self._states:
-            if not _is_local_url(state.config.base_url):
-                continue
+            local = _is_local_url(state.config.base_url)
+            url = models_url(state.config)
+            if url is None:
+                continue  # azure: no discovery endpoint; trust config
             try:
                 response = await state.client.get(
-                    f"{state.config.base_url.rstrip('/')}/models",
-                    headers=_headers(state.config),
-                    timeout=2.0,
+                    url, headers=_headers(state.config),
+                    timeout=2.0 if local else 4.0,
                 )
-                if response.status_code >= 500:
+                if response.status_code >= 400:
                     raise LLMError(f"HTTP {response.status_code}")
                 state.breaker.reset()
                 state.healthy = True
@@ -270,11 +292,79 @@ class LLMRouter:
                 logger.warning("provider %s unreachable (%s); auto mode will use demo",
                                state.name, exc)
 
+    def _state(self, name: str) -> "ProviderState | None":
+        for state in self._states:
+            if state.name == name:
+                return state
+        return None
+
+    async def list_models(self, name: str) -> tuple[list[str], str]:
+        """Best-effort model discovery for one provider. Returns (models, error)."""
+        state = self._state(name)
+        if state is None:
+            return [], f"unknown provider {name!r}"
+        url = models_url(state.config)
+        if url is None:
+            return [], "model discovery not supported for this provider kind"
+        try:
+            response = await state.client.get(url, headers=_headers(state.config), timeout=10.0)
+        except Exception as exc:  # noqa: BLE001
+            return [], _short(f"{type(exc).__name__}: {exc}")
+        if response.status_code >= 400:
+            return [], f"HTTP {response.status_code}"
+        try:
+            return parse_models(state.config, response.json()), ""
+        except ValueError as exc:
+            return [], _short(exc)
+
+    async def test_provider(self, name: str) -> dict[str, Any]:
+        """Probe one provider end-to-end: models + a tiny JSON generation."""
+        state = self._state(name)
+        if state is None:
+            return {"name": name, "ok": False, "error": f"unknown provider {name!r}"}
+        result: dict[str, Any] = {
+            "name": state.name,
+            "kind": normalize_kind(state.config.kind),
+            "model": state.config.model_for("scout"),
+            "base_url": state.config.base_url,
+            "ok": False,
+        }
+        started = time.monotonic()
+        models, models_error = await self.list_models(name)
+        result["models_count"] = len(models)
+        result["models_sample"] = models[:8]
+        result["models_error"] = models_error or None
+        result["models_latency_ms"] = int((time.monotonic() - started) * 1000)
+
+        messages = self._messages(_ProbeModel, "Say ok.", "You are a connectivity probe.")
+        started = time.monotonic()
+        try:
+            parsed, _usage = await self._call_provider(
+                state, _ProbeModel, messages, "probe", 0.0, 48, None, None,
+            )
+        except Exception as exc:  # noqa: BLE001
+            result["error"] = _short(f"{type(exc).__name__}: {exc}", 300)
+            if "401" in result["error"] or "403" in result["error"]:
+                result["error"] += " (check the API key)"
+            result["test_latency_ms"] = int((time.monotonic() - started) * 1000)
+            return result
+        result["test"] = {
+            "ok": True,
+            "message": parsed.message,
+            "latency_ms": int((time.monotonic() - started) * 1000),
+        }
+        result["ok"] = True
+        result["error"] = None
+        return result
+
     def status(self) -> list[dict[str, Any]]:
         return [
             {
                 "name": state.name,
+                "kind": normalize_kind(state.config.kind),
                 "model": state.config.model,
+                "models": state.config.models,
+                "base_url": state.config.base_url,
                 "available": state.healthy and state.breaker.available(),
                 "healthy": state.healthy,
                 "calls": state.calls,
@@ -389,19 +479,14 @@ class LLMRouter:
 
         for attempt in range(attempts):
             started = time.monotonic()
-            payload: dict[str, Any] = {
-                "model": chosen_model,
-                "messages": messages,
-                "temperature": temperature,
-                "max_tokens": max_tokens,
-            }
-            if json_mode:
-                payload["response_format"] = {"type": "json_object"}
+            payload = build_payload(
+                state.config, chosen_model, messages, temperature, max_tokens, json_mode,
+            )
 
             try:
                 async with state.semaphore:
                     response = await state.client.post(
-                        _completions_url(state.config.base_url),
+                        endpoint_url(state.config, chosen_model),
                         json=payload,
                         headers=_headers(state.config),
                         timeout=state.config.timeout,
@@ -431,13 +516,17 @@ class LLMRouter:
                 last_exc = exc
                 continue
 
-            choice = (body.get("choices") or [{}])[0]
-            content = (choice.get("message") or {}).get("content") or ""
+            try:
+                content = extract_text(state.config, body)
+            except ValueError as exc:
+                last_exc = exc
+                continue
+            tokens_in, tokens_out = extract_usage(state.config, body)
+            if not tokens_in:
+                tokens_in = self.estimate_tokens(json.dumps(messages, ensure_ascii=False))
+            if not tokens_out:
+                tokens_out = self.estimate_tokens(content)
             usage = body.get("usage") or {}
-
-            tokens_in = int(usage.get("prompt_tokens") or self.estimate_tokens(
-                json.dumps(messages, ensure_ascii=False)))
-            tokens_out = int(usage.get("completion_tokens") or self.estimate_tokens(content))
 
             try:
                 parsed = schema.model_validate(extract_json(content))
@@ -492,25 +581,24 @@ class LLMRouter:
         try:
             async with state.semaphore:
                 response = await state.client.post(
-                    _completions_url(state.config.base_url),
-                    json={
-                        "model": model,
-                        "messages": repair_messages,
-                        "temperature": 0,
-                        "max_tokens": min(max_tokens * 2, 2400),
-                    },
+                    endpoint_url(state.config, model),
+                    json=build_payload(
+                        state.config, model, repair_messages, 0,
+                        min(max_tokens * 2, 2400), False,
+                    ),
                     headers=_headers(state.config),
                     timeout=state.config.timeout,
                 )
             if response.status_code >= 400:
                 return None
-            content = ((response.json().get("choices") or [{}])[0]
-                       .get("message") or {}).get("content") or ""
+            body = response.json()
+            content = extract_text(state.config, body)
             parsed = schema.model_validate(extract_json(content))
-            usage = response.json().get("usage") or {}
-            tokens_in = int(usage.get("prompt_tokens") or self.estimate_tokens(
-                json.dumps(repair_messages, ensure_ascii=False)))
-            tokens_out = int(usage.get("completion_tokens") or self.estimate_tokens(content))
+            tokens_in, tokens_out = extract_usage(state.config, body)
+            if not tokens_in:
+                tokens_in = self.estimate_tokens(json.dumps(repair_messages, ensure_ascii=False))
+            if not tokens_out:
+                tokens_out = self.estimate_tokens(content)
             await self._emit(run_id, agent, "llm_repair", "Schema repair succeeded.",
                              {"model": model})
             return parsed, tokens_in, tokens_out
@@ -534,10 +622,7 @@ class LLMRouter:
 
 
 def _headers(config: ProviderConfig) -> dict[str, str]:
-    headers = {"Content-Type": "application/json"}
-    if config.api_key:
-        headers["Authorization"] = f"Bearer {config.api_key}"
-    return headers
+    return headers_for(config)
 
 
 def _completions_url(base_url: str) -> str:

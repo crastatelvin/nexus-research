@@ -95,17 +95,25 @@ DEPTH_PROFILES: dict[str, DepthProfile] = {
 # --------------------------------------------------------------------------- #
 @dataclass(slots=True)
 class ProviderConfig:
-    """An OpenAI-compatible chat-completions endpoint."""
+    """An LLM endpoint. ``kind`` selects the wire-format adapter.
+
+    Kinds: ``openai`` (OpenAI-compatible incl. Groq/OpenRouter/Ollama/
+    proxies), ``anthropic``, ``gemini``, ``cohere``, ``azure``.
+    """
 
     name: str = "local"
     base_url: str = ""
     api_key: str = ""
+    api_key_env: str = ""
+    kind: str = "openai"
     model: str = ""
     models: dict[str, str] = field(default_factory=dict)
     timeout: float = 90.0
     json_mode: bool = True
     max_concurrency: int = 4
     priority: int = 0
+    azure_api_version: str = "2024-10-21"
+    extra_headers: dict[str, str] = field(default_factory=dict)
 
     def model_for(self, agent: str) -> str:
         return self.models.get(agent) or self.model
@@ -127,12 +135,16 @@ def _providers_from_env() -> list[ProviderConfig]:
                 name=str(item.get("name") or f"provider-{index}"),
                 base_url=str(item.get("base_url") or "").rstrip("/"),
                 api_key=str(item.get("api_key") or item.get("key") or ""),
+                api_key_env=str(item.get("api_key_env") or ""),
+                kind=str(item.get("kind") or item.get("type") or "openai"),
                 model=str(item.get("model") or ""),
                 models={str(k): str(v) for k, v in (item.get("models") or {}).items()},
                 timeout=float(item.get("timeout") or 90.0),
                 json_mode=bool(item.get("json_mode", True)),
                 max_concurrency=int(item.get("max_concurrency") or 4),
                 priority=int(item.get("priority") or index),
+                azure_api_version=str(item.get("api_version") or item.get("azure_api_version") or "2024-10-21"),
+                extra_headers={str(k): str(v) for k, v in (item.get("headers") or item.get("extra_headers") or {}).items()},
             ))
 
     # Legacy / single-provider environment variables.
@@ -156,6 +168,37 @@ def _providers_from_env() -> list[ProviderConfig]:
                 name="groq", base_url="https://api.groq.com/openai/v1", api_key=key,
                 model=model or "llama-3.3-70b-versatile",
             ))
+
+    # Native-format presets: presence of the vendor key registers the
+    # provider automatically (kind selects the wire adapter in providers.py).
+    presets = (
+        ("anthropic", "anthropic", "ANTHROPIC_API_KEY", "https://api.anthropic.com",
+         _str("ANTHROPIC_MODEL") or "claude-sonnet-4-5", 20),
+        ("gemini", "gemini", _str("GOOGLE_API_KEY") and "GOOGLE_API_KEY" or "GEMINI_API_KEY",
+         "https://generativelanguage.googleapis.com",
+         _str("GEMINI_MODEL") or _str("GOOGLE_MODEL") or "gemini-2.0-flash", 21),
+        ("cohere", "cohere", "COHERE_API_KEY", "https://api.cohere.com",
+         _str("COHERE_MODEL") or "command-a-03-2025", 22),
+    )
+    known_names = {p.name for p in providers}
+    import os as _os
+    for name, kind, env_name, base_url, model, priority in presets:
+        if name in known_names or not _os.environ.get(env_name):
+            continue
+        providers.append(ProviderConfig(
+            name=name, base_url=base_url, api_key_env=env_name, kind=kind,
+            model=model, priority=priority,
+        ))
+
+    azure_endpoint = _str("AZURE_OPENAI_ENDPOINT") or _str("AZURE_OPENAI_BASE_URL")
+    azure_key = _str("AZURE_OPENAI_API_KEY")
+    azure_deployment = _str("AZURE_OPENAI_DEPLOYMENT") or _str("AZURE_OPENAI_MODEL")
+    if azure_endpoint and azure_key and azure_deployment and "azure" not in known_names:
+        providers.append(ProviderConfig(
+            name="azure", base_url=azure_endpoint.rstrip("/"), api_key=azure_key,
+            kind="azure", model=azure_deployment, priority=23,
+            azure_api_version=_str("AZURE_OPENAI_API_VERSION") or "2024-10-21",
+        ))
 
     if _bool("NEXUS_OLLAMA_ENABLED", False):
         providers.append(ProviderConfig(
@@ -299,7 +342,14 @@ class Settings:
             "version": self.version,
             "llm_configured": self.llm_configured,
             "providers": [
-                {"name": p.name, "model": p.model, "models": p.models}
+                {
+                    "name": p.name,
+                    "kind": p.kind,
+                    "model": p.model,
+                    "models": p.models,
+                    "base_url": p.base_url,
+                    "priority": p.priority,
+                }
                 for p in self.providers
             ],
             "engines": self.engines_enabled,
