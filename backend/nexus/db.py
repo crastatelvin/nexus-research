@@ -51,7 +51,8 @@ CREATE TABLE IF NOT EXISTS runs (
     cancel_requested INTEGER NOT NULL DEFAULT 0,
     user_id          TEXT,
     project          TEXT,
-    parent_run_id    TEXT
+    parent_run_id    TEXT,
+    incognito        INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS users (
@@ -141,7 +142,8 @@ class Store:
                 ).fetchone()
                 if exists:
                     cols = {row[1] for row in conn.execute("PRAGMA table_info(runs)")}
-                    for name, decl in (("user_id", "TEXT"), ("project", "TEXT"), ("parent_run_id", "TEXT")):
+                    for name, decl in (("user_id", "TEXT"), ("project", "TEXT"), ("parent_run_id", "TEXT"),
+                                       ("incognito", "INTEGER NOT NULL DEFAULT 0")):
                         if name not in cols:
                             conn.execute(f"ALTER TABLE runs ADD COLUMN {name} {decl}")
                 conn.executescript(SCHEMA)
@@ -154,7 +156,8 @@ class Store:
     async def create_run(self, *, run_id: str, question: str, options: RunOptions,
                          mode: str, user_id: str | None = None,
                          project: str | None = None,
-                         parent_run_id: str | None = None) -> RunEnvelope:
+                         parent_run_id: str | None = None,
+                         incognito: bool = False) -> RunEnvelope:
         now = _now()
         options_json = options.model_dump_json()
 
@@ -162,16 +165,17 @@ class Store:
             with self._conn() as conn:
                 conn.execute(
                     "INSERT INTO runs (run_id, question, options_json, mode, status,"
-                    " created_at, updated_at, user_id, project, parent_run_id)"
-                    " VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?)",
+                    " created_at, updated_at, user_id, project, parent_run_id, incognito)"
+                    " VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?)",
                     (run_id, question, options_json, mode, now, now,
-                     user_id, project, parent_run_id),
+                     user_id, project, parent_run_id, 1 if incognito else 0),
                 )
         await asyncio.to_thread(_op)
         return RunEnvelope(
             run_id=run_id, question=question, options=options, mode=mode,  # type: ignore[arg-type]
             status="queued", created_at=_parse(now), updated_at=_parse(now),
             user_id=user_id, project=project, parent_run_id=parent_run_id,
+            incognito=incognito,
         )
 
     # -- ownership helpers (Phase 3 builds on these) ----------------------- #
@@ -289,7 +293,7 @@ class Store:
         limit = max(1, min(100, limit))
 
         def _op():
-            clauses, params = [], []
+            clauses, params = ["COALESCE(incognito, 0) = 0"], []
             if status:
                 clauses.append("status=?"); params.append(status)
             if user_id:
@@ -317,8 +321,10 @@ class Store:
     async def counts(self) -> dict[str, int]:
         def _op():
             with self._conn() as conn:
-                rows = conn.execute("SELECT status, COUNT(*) AS n FROM runs GROUP BY status").fetchall()
-                total = conn.execute("SELECT COUNT(*) FROM runs").fetchone()[0]
+                rows = conn.execute(
+                    "SELECT status, COUNT(*) AS n FROM runs WHERE COALESCE(incognito,0)=0 GROUP BY status"
+                ).fetchall()
+                total = conn.execute("SELECT COUNT(*) FROM runs WHERE COALESCE(incognito,0)=0").fetchone()[0]
                 return {row["status"]: row["n"] for row in rows}, total
         by_status, total = await asyncio.to_thread(_op)
         return {
@@ -328,6 +334,30 @@ class Store:
             "error": by_status.get("error", 0),
             "cancelled": by_status.get("cancelled", 0),
         }
+
+    async def purge_incognito(self, *, older_than_minutes: float = 15,
+                              terminal_only: bool = True) -> int:
+        """Delete incognito runs (and their events). Returns rows removed."""
+        from datetime import datetime, timedelta, timezone
+        cutoff = (datetime.now(tz=timezone.utc) - timedelta(minutes=older_than_minutes)).isoformat()
+
+        def _op():
+            with self._conn() as conn:
+                if terminal_only:
+                    cur = conn.execute(
+                        "DELETE FROM runs WHERE incognito=1"
+                        " AND status IN ('complete','error','cancelled')"
+                        " AND COALESCE(completed_at, created_at) < ?",
+                        (cutoff,),
+                    )
+                else:
+                    cur = conn.execute("DELETE FROM runs WHERE incognito=1")
+                removed = cur.rowcount
+                conn.execute(
+                    "DELETE FROM events WHERE run_id NOT IN (SELECT run_id FROM runs)"
+                )
+                return removed
+        return await asyncio.to_thread(_op)
 
     async def recover_interrupted(self) -> int:
         """Runs that were mid-flight when the process died can never resume."""
@@ -547,6 +577,7 @@ class Store:
             user_id=row["user_id"] if "user_id" in row.keys() else None,
             project=row["project"] if "project" in row.keys() else None,
             parent_run_id=row["parent_run_id"] if "parent_run_id" in row.keys() else None,
+            incognito=bool(row["incognito"]) if "incognito" in row.keys() else False,
         )
 
     def _row_to_summary(self, row: sqlite3.Row) -> RunSummary:
@@ -567,6 +598,7 @@ class Store:
             user_id=row["user_id"] if "user_id" in row.keys() else None,
             project=row["project"] if "project" in row.keys() else None,
             parent_run_id=row["parent_run_id"] if "parent_run_id" in row.keys() else None,
+            incognito=bool(row["incognito"]) if "incognito" in row.keys() else False,
         )
 
 

@@ -68,6 +68,7 @@ class BatchCreateRequest(BaseModel):
     tiers: list[str] | None = None
     engines: list[str] | None = None
     project: str | None = None
+    incognito: bool = False
 
 
 class FollowupRequest(BaseModel):
@@ -189,6 +190,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI):
         store = Store(settings)
         await store.init()
+        purged_boot = await store.purge_incognito(older_than_minutes=0, terminal_only=False)
+        if purged_boot:
+            logger.info("purged %s incognito run(s) from previous session", purged_boot)
         recovered = await store.recover_interrupted()
         if recovered:
             logger.info("marked %s interrupted run(s) as errored", recovered)
@@ -231,6 +235,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 await asyncio.sleep(300)
                 try:
                     await store.cache_prune()
+                    await store.purge_incognito()  # terminal incognito older than 15 min
                     app.state.limiter.prune()
                 except Exception:  # noqa: BLE001
                     logger.exception("housekeeping failed")
@@ -241,6 +246,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             task.cancel()
             await orchestrator.shutdown()
+            await store.purge_incognito(older_than_minutes=0, terminal_only=False)
             await http.close()
             await store.close()
 
@@ -537,13 +543,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if len(question) < 3:
                 continue
             req = ResearchRequest(question=question, depth=payload.depth,  # type: ignore[arg-type]
-                                  mode=payload.mode, tiers=payload.tiers, engines=payload.engines)
+                                  mode=payload.mode, tiers=payload.tiers, engines=payload.engines,
+                                  incognito=payload.incognito)
             options = req.resolved_options()
             mode = _resolve_mode(options, app.state.llm.available)
             run_id = str(uuid4())
             await app.state.store.create_run(
                 run_id=run_id, question=question, options=options, mode=mode,
                 user_id=_visible_user_id(request), project=payload.project,
+                incognito=bool(payload.incognito or options.incognito),
             )
             started = app.state.orchestrator.spawn(run_id, question, options, mode)
             created.append(StartResponse(run_id=run_id, status=started))
@@ -583,7 +591,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         owner = _visible_user_id(request)
         await app.state.store.create_run(
             run_id=run_id, question=payload.question, options=options, mode=mode,
-            user_id=owner,
+            user_id=owner, incognito=bool(options.incognito),
         )
         started = app.state.orchestrator.spawn(run_id, payload.question, options, mode)
         return StartResponse(run_id=run_id, status=started)
@@ -649,7 +657,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         await app.state.store.create_run(
             run_id=new_id, question=payload.question.strip(), options=options, mode=mode,
             user_id=_visible_user_id(request), project=parent.project,
-            parent_run_id=run_id,
+            parent_run_id=run_id, incognito=bool(parent.incognito),
         )
         started = app.state.orchestrator.spawn(new_id, payload.question.strip(), options, mode)
         return StartResponse(run_id=new_id, status=started)

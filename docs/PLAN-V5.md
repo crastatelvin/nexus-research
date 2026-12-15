@@ -71,15 +71,15 @@
       mention the topic, fallback sections per style present
 
 ## Phase 5.4 — Incognito / under-the-radar privacy
-- [ ] `RunOptions.incognito` + `runs.incognito` column (migration-safe)
-- [ ] Incognito runs: excluded from history/board/projects/lists always;
+- [x] `RunOptions.incognito` + `runs.incognito` column (migration-safe)
+- [x] Incognito runs: excluded from history/board/projects/lists always;
       hot-cache bypass for search engines (`options.incognito` → ttl 0 path
       for aggregator-cached engines); auto-purge 15 min after terminal
       (housekeeping), purge-on-boot, purge-on-shutdown; shown with an
       incognito badge + countdown hint while viewing
-- [ ] Composer incognito toggle (hero + rail) with plain-language explanation
-- [ ] Privacy notes on Access page (what persists, what doesn't, JWT-free)
-- [ ] Tests: incognito run absent from list, present via direct GET,
+- [x] Composer incognito toggle (hero + rail) with plain-language explanation
+- [x] Privacy notes on Access page (what persists, what doesn't, JWT-free)
+- [x] Tests: incognito run absent from list, present via direct GET,
       purge removes it, normal runs unaffected
 
 ## Phase 5.5 — Sidebar navigation + premium fluid UI/UX

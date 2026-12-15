@@ -339,6 +339,8 @@ class RunEnvelope(BaseModel):
     user_id: str | None = None
     project: str | None = None
     parent_run_id: str | None = None
+    incognito: bool = False
+    incognito: bool = False
 
 
 class RunSummary(BaseModel):
@@ -357,6 +359,7 @@ class RunSummary(BaseModel):
     user_id: str | None = None
     project: str | None = None
     parent_run_id: str | None = None
+    incognito: bool = False
 
 
 class StartResponse(BaseModel):

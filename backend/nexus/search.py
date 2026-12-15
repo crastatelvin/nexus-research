@@ -165,7 +165,9 @@ class Engine:
     async def search(self, query: str, limit: int, options: RunOptions) -> list[SearchHit]:
         raise NotImplementedError
 
-    async def cached(self, key: str, ttl: int, factory):
+    async def cached(self, key: str, ttl: int, factory, options=None):
+        if options is not None and getattr(options, "incognito", False):
+            return await factory()  # privacy: never read/write the shared search cache
         cached = await self.store.cache_get(key)
         if isinstance(cached, list):
             return [

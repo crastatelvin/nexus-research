@@ -101,6 +101,11 @@ export default function RunPage({ runId }) {
             </span>
             <span className="chip-static">{run?.mode || 'demo'} mode</span>
             <span className="chip-static">{run?.options?.depth || 'standard'} depth</span>
+            {run?.incognito ? (
+              <span className="chip-static" style={{ color: 'var(--accent-2)' }} title="Hidden from history; auto-purged 15 minutes after completion">
+                incognito · not saved
+              </span>
+            ) : null}
             {isActive ? <span className="chip-static">{percent(progress)}</span> : null}
           </div>
 

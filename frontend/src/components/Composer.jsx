@@ -27,6 +27,7 @@ export default function Composer({ compact = false }) {
   const [question, setQuestion] = useState('')
   const [depth, setDepth] = useState('standard')
   const [mode, setMode] = useState('auto')
+  const [incognito, setIncognito] = useState(false)
   const [reportStyle, setReportStyle] = useState(() => {
     try { return localStorage.getItem('nexus.report_style') || 'analytical' } catch { return 'analytical' }
   })
@@ -63,7 +64,7 @@ export default function Composer({ compact = false }) {
     event?.preventDefault()
     if (!question.trim() || starting) return
     try { localStorage.setItem('nexus.report_style', reportStyle) } catch { /* ignore */ }
-    const id = await start({ question, depth, mode, tiers: [...tiers], reportStyle })
+    const id = await start({ question, depth, mode, tiers: [...tiers], reportStyle, incognito })
     if (id) setQuestion('')
   }
 
@@ -144,6 +145,16 @@ export default function Composer({ compact = false }) {
             <option value="rti">RTI-ready</option>
             <option value="briefing">Briefing</option>
           </select>
+
+          <button
+            type="button"
+            className={`chip${incognito ? ' active' : ' off'}`}
+            onClick={() => setIncognito((v) => !v)}
+            aria-pressed={incognito}
+            title="Incognito: not saved to history, auto-purged 15 minutes after completion, queries bypass the search cache"
+          >
+            <Icon name="eyeoff" size={12} /> Incognito
+          </button>
 
           <select
             className="mode-select"
