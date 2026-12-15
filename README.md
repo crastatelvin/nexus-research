@@ -6,26 +6,23 @@
 
 ### Multi-agent research with a ReAct swarm — every claim quote-verified before it reaches the brief
 
-[![Stars](https://api.gitlytics.dev/api/badge/crastatelvin/nexus-research/stars.svg?variant=clay&theme=gitlytics-dark&shape=pill)](https://github.com/crastatelvin/nexus-research/stargazers)
-[![Engines](https://api.gitlytics.dev/api/badge/static.svg?label=search_engines&message=17&color=blue&variant=clay&theme=gitlytics-dark&shape=pill)](https://github.com/crastatelvin/nexus-research)
-[![Tests](https://api.gitlytics.dev/api/badge/static.svg?label=tests&message=98_passing&color=green&variant=clay&theme=gitlytics-dark&shape=pill)](https://github.com/crastatelvin/nexus-research)
-[![Version](https://api.gitlytics.dev/api/badge/static.svg?label=version&message=4.1.0&color=purple&variant=clay&theme=gitlytics-dark&shape=pill)](https://github.com/crastatelvin/nexus-research/releases)
-[![License](https://api.gitlytics.dev/api/badge/static.svg?label=license&message=MIT&color=green&variant=clay&theme=gitlytics-dark&shape=pill)](LICENSE)
+[![Stars](https://api.gitlytics.dev/api/badge/crastatelvin/nexus-research/stars.svg?variant=glass&theme=gitlytics-dark&shape=pill&label_color=18202f&value_color=2f6fed)](https://github.com/crastatelvin/nexus-research/stargazers)
+[![Engines](https://api.gitlytics.dev/api/badge/static.svg?label=search_engines&message=17&color=blue&variant=glass&theme=gitlytics-dark&shape=pill&label_color=18202f&value_color=2f6fed)](https://github.com/crastatelvin/nexus-research)
+[![Tests](https://api.gitlytics.dev/api/badge/static.svg?label=tests&message=98_passing&color=green&variant=glass&theme=gitlytics-dark&shape=pill&label_color=18202f&value_color=2f6fed)](https://github.com/crastatelvin/nexus-research)
+[![Version](https://api.gitlytics.dev/api/badge/static.svg?label=version&message=4.1.0&color=purple&variant=glass&theme=gitlytics-dark&shape=pill&label_color=18202f&value_color=2f6fed)](https://github.com/crastatelvin/nexus-research/releases)
+[![License](https://api.gitlytics.dev/api/badge/static.svg?label=license&message=MIT&color=green&variant=glass&theme=gitlytics-dark&shape=pill&label_color=18202f&value_color=2f6fed)](LICENSE)
 
 <br/>
 
-<img src="https://api.gitlytics.dev/api/logos/python.svg?style=logo_text&variant=clay&theme=gitlytics-dark&shape=squircle" height="28" alt="Python"/>
-<img src="https://api.gitlytics.dev/api/logos/fastapi.svg?style=logo_text&variant=clay&theme=gitlytics-dark&shape=squircle" height="28" alt="FastAPI"/>
-<img src="https://api.gitlytics.dev/api/logos/react.svg?style=logo_text&variant=clay&theme=gitlytics-dark&shape=squircle" height="28" alt="React"/>
-<img src="https://api.gitlytics.dev/api/logos/vite.svg?style=logo_text&variant=clay&theme=gitlytics-dark&shape=squircle" height="28" alt="Vite"/>
-<img src="https://api.gitlytics.dev/api/logos/sqlite.svg?style=logo_text&variant=clay&theme=gitlytics-dark&shape=squircle" height="28" alt="SQLite"/>
-<img src="https://api.gitlytics.dev/api/logos/docker.svg?style=logo_text&variant=clay&theme=gitlytics-dark&shape=squircle" height="28" alt="Docker"/>
-<img src="https://api.gitlytics.dev/api/logos/javascript.svg?style=logo_text&variant=clay&theme=gitlytics-dark&shape=squircle" height="28" alt="JavaScript"/>
-<img src="https://api.gitlytics.dev/api/logos/html5.svg?style=logo_text&variant=clay&theme=gitlytics-dark&shape=squircle" height="28" alt="HTML5"/>
-<img src="https://api.gitlytics.dev/api/logos/css3.svg?style=logo_text&variant=clay&theme=gitlytics-dark&shape=squircle" height="28" alt="CSS3"/>
-<img src="https://api.gitlytics.dev/api/logos/mcp.svg?style=logo_text&variant=clay&theme=gitlytics-dark&shape=squircle" height="28" alt="MCP"/>
-<img src="https://api.gitlytics.dev/api/logos/ollama.svg?style=logo_text&variant=clay&theme=gitlytics-dark&shape=squircle" height="28" alt="Ollama"/>
-<img src="https://api.gitlytics.dev/api/logos/github.svg?style=logo_text&variant=clay&theme=gitlytics-dark&shape=squircle" height="28" alt="GitHub"/>
+<img src="https://api.gitlytics.dev/api/badge/static.svg?label=Python&message=3.11%2B&logo=python&variant=glass&theme=gitlytics-dark&shape=pill&label_color=18202f&value_color=2f6fed" height="28" alt="Python 3.11%2B"/>
+<img src="https://api.gitlytics.dev/api/badge/static.svg?label=FastAPI&message=0.115%2B&logo=fastapi&variant=glass&theme=gitlytics-dark&shape=pill&label_color=18202f&value_color=2f6fed" height="28" alt="FastAPI 0.115%2B"/>
+<img src="https://api.gitlytics.dev/api/badge/static.svg?label=React&message=19&logo=react&variant=glass&theme=gitlytics-dark&shape=pill&label_color=18202f&value_color=2f6fed" height="28" alt="React 19"/>
+<img src="https://api.gitlytics.dev/api/badge/static.svg?label=Vite&message=8&logo=vite&variant=glass&theme=gitlytics-dark&shape=pill&label_color=18202f&value_color=2f6fed" height="28" alt="Vite 8"/>
+<img src="https://api.gitlytics.dev/api/badge/static.svg?label=SQLite&message=3&logo=sqlite&variant=glass&theme=gitlytics-dark&shape=pill&label_color=18202f&value_color=2f6fed" height="28" alt="SQLite 3"/>
+<img src="https://api.gitlytics.dev/api/badge/static.svg?label=Docker&message=supported&logo=docker&variant=glass&theme=gitlytics-dark&shape=pill&label_color=18202f&value_color=2f6fed" height="28" alt="Docker supported"/>
+<img src="https://api.gitlytics.dev/api/badge/static.svg?label=MCP&message=stdio&logo=mcp&variant=glass&theme=gitlytics-dark&shape=pill&label_color=18202f&value_color=2f6fed" height="28" alt="MCP stdio"/>
+<img src="https://api.gitlytics.dev/api/badge/static.svg?label=Ollama&message=local&logo=ollama&variant=glass&theme=gitlytics-dark&shape=pill&label_color=18202f&value_color=2f6fed" height="28" alt="Ollama local"/>
+<img src="https://api.gitlytics.dev/api/badge/static.svg?label=GitHub&message=repo&logo=github&variant=glass&theme=gitlytics-dark&shape=pill&label_color=18202f&value_color=2f6fed" height="28" alt="GitHub repo"/>
 
 > **NEXUS turns a question into a cited, verified brief.** A deterministic five-stage spine
 > (SCOUT → ANALYST → VERIFIER → CRITIC → SCRIBE) is augmented by a **swarm of ReAct researcher
