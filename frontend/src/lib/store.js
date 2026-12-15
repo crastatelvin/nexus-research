@@ -34,6 +34,7 @@ const initialState = {
   exporting: false,
   user: null,
   authMode: null,
+  registrationOpen: null,
   authBusy: false,
 }
 
@@ -94,7 +95,7 @@ export function createStore({ client = api, stream = openEventStream, nav = navi
     if (!client.me) return
     try {
       const data = await client.me()
-      set({ user: data.user || null, authMode: data.auth_mode || null })
+      set({ user: data.user || null, authMode: data.auth_mode || null, registrationOpen: data.registration_open ?? null })
     } catch {
       /* config fetch will surface real errors */
     }
@@ -104,7 +105,7 @@ export function createStore({ client = api, stream = openEventStream, nav = navi
     set({ authBusy: true, error: null })
     try {
       const data = await client.login(email, password)
-      set({ user: data.user || null, authMode: data.auth_mode || 'users', authBusy: false })
+      set({ user: data.user || null, authMode: data.auth_mode || 'users', registrationOpen: data.registration_open ?? null, authBusy: false })
       loadConfig()
       loadHistory()
       return { ok: true }
@@ -118,7 +119,7 @@ export function createStore({ client = api, stream = openEventStream, nav = navi
     set({ authBusy: true, error: null })
     try {
       const data = await client.register(email, password, displayName)
-      set({ user: data.user || null, authMode: data.auth_mode || 'users', authBusy: false })
+      set({ user: data.user || null, authMode: data.auth_mode || 'users', registrationOpen: data.registration_open ?? null, authBusy: false })
       loadConfig()
       loadHistory()
       return { ok: true }

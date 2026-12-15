@@ -394,6 +394,15 @@ class Store:
         row = conn.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
         return dict(row) if row else None
 
+    async def update_password(self, user_id: str, password_hash: str) -> bool:
+        def _op():
+            with self._conn() as conn:
+                cur = conn.execute(
+                    "UPDATE users SET password_hash=? WHERE id=?", (password_hash, user_id),
+                )
+                return cur.rowcount > 0
+        return await asyncio.to_thread(_op)
+
     async def get_user_by_email(self, email: str) -> dict | None:
         def _op():
             with self._conn() as conn:

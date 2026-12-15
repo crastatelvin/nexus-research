@@ -9,6 +9,7 @@ export default function LoginPage() {
   const register = useStore((s) => s.actions.register)
   const authBusy = useStore((s) => s.authBusy)
   const authMode = useStore((s) => s.authMode)
+  const registrationOpen = useStore((s) => s.registrationOpen)
   const config = useStore((s) => s.config)
   const mode2 = authMode || config?.auth_mode || null
   const [apiKeyInput, setApiKeyInput] = useState('')
@@ -90,10 +91,12 @@ export default function LoginPage() {
                   className={mode === 'signin' ? 'active' : ''} onClick={() => setMode('signin')}>
             Sign in
           </button>
-          <button type="button" role="tab" aria-selected={mode === 'register'}
-                  className={mode === 'register' ? 'active' : ''} onClick={() => setMode('register')}>
-            Create account
-          </button>
+          {registrationOpen !== false ? (
+            <button type="button" role="tab" aria-selected={mode === 'register'}
+                    className={mode === 'register' ? 'active' : ''} onClick={() => setMode('register')}>
+              Create account
+            </button>
+          ) : null}
         </div>
 
         <form onSubmit={submit} className="login-form">

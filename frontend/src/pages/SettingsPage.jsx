@@ -74,6 +74,24 @@ export default function SettingsPage() {
   const [results, setResults] = useState({})
   const [error, setError] = useState(null)
   const [tor, setTor] = useState(null)
+  const user = useStore((s) => s.user)
+  const [pwCurrent, setPwCurrent] = useState('')
+  const [pwNew, setPwNew] = useState('')
+  const [pwBusy, setPwBusy] = useState(false)
+
+  async function changePassword(event) {
+    event.preventDefault()
+    setPwBusy(true)
+    try {
+      await api.changePassword(pwCurrent, pwNew)
+      notify('Password changed')
+      setPwCurrent(''); setPwNew('')
+    } catch (err) {
+      notify(err.message)
+    } finally {
+      setPwBusy(false)
+    }
+  }
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -189,6 +207,30 @@ export default function SettingsPage() {
           ) : null}
         </>
       )}
+
+      {user ? (
+        <Glass className="provider-card" sheen>
+          <div className="provider-top">
+            <span className="provider-name">Account security</span>
+            <Badge tone="info" plain>{user.email}</Badge>
+          </div>
+          <form className="login-form" onSubmit={changePassword}>
+            <label className="field">
+              <span>Current password</span>
+              <input type="password" required value={pwCurrent} onChange={(e) => setPwCurrent(e.target.value)} autoComplete="current-password" />
+            </label>
+            <label className="field">
+              <span>New password (8+ characters)</span>
+              <input type="password" required minLength={8} value={pwNew} onChange={(e) => setPwNew(e.target.value)} autoComplete="new-password" />
+            </label>
+            <div className="provider-actions">
+              <button type="submit" className="btn sm" disabled={pwBusy || !pwCurrent || pwNew.length < 8}>
+                {pwBusy ? <Spinner size={13} /> : <Icon name="shield" size={13} />} Change password
+              </button>
+            </div>
+          </form>
+        </Glass>
+      ) : null}
 
       <Glass className="provider-card" sheen>
         <div className="provider-top">

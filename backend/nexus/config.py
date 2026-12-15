@@ -255,7 +255,8 @@ class Settings:
     db_path: Path = Path(".nexus/nexus.sqlite")
     cors_origins: list[str] = field(default_factory=lambda: ["*"])
     api_key: str = ""
-    auth_mode: str = ""  # "" derives: shared if api_key set else off; or off|shared|users
+    auth_mode: str = ""  # "" derives: shared if api_key set else users; or off|shared|users
+    allow_registration: bool = True
     log_level: str = "INFO"
     request_id_header: str = "X-Request-ID"
 
@@ -330,6 +331,7 @@ class Settings:
             cors_origins=origins or ["*"],
             api_key=_str("NEXUS_API_KEY"),
             auth_mode=(_str("NEXUS_AUTH_MODE").lower() or ("shared" if _str("NEXUS_API_KEY") else "users")),
+            allow_registration=_bool("NEXUS_ALLOW_REGISTRATION", True),
             log_level=_str("NEXUS_LOG_LEVEL", "INFO").upper(),
             rate_limit_per_minute=_int("NEXUS_RATE_LIMIT", 120),
             max_body_bytes=_int("NEXUS_MAX_BODY_BYTES", 2 * 1024 * 1024),
@@ -416,6 +418,7 @@ class Settings:
             "searx_configured": bool(self.searx_url),
             "auth_required": self.auth_mode != "off",
             "auth_mode": self.auth_mode,
+            "registration_open": self.allow_registration,
             "limits": {
                 "max_body_bytes": self.max_body_bytes,
                 "max_concurrent_runs": self.max_concurrent_runs,

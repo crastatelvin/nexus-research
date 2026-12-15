@@ -78,6 +78,40 @@ def test_users_are_isolated(auth_client):
     assert run_id not in ids
 
 
+def test_registration_can_be_disabled_and_password_changed(tmp_path):
+    settings = Settings(
+        db_path=tmp_path / "closed.sqlite", providers=[], api_key="",
+        auth_mode="users", allow_registration=False,
+        demo_event_delay_ms=0, rate_limit_per_minute=10_000,
+    )
+    with TestClient(create_app(settings)) as client:
+        assert client.post("/api/auth/register", json={
+            "email": "new@example.com", "password": "correct horse battery"}).status_code == 403
+        assert client.get("/api/auth/me").json()["registration_open"] is False
+
+
+def test_change_password_flow(tmp_path):
+    settings = Settings(
+        db_path=tmp_path / "pw.sqlite", providers=[], api_key="",
+        auth_mode="users", demo_event_delay_ms=0, rate_limit_per_minute=10_000,
+    )
+    with TestClient(create_app(settings)) as client:
+        assert client.post("/api/auth/register", json={
+            "email": "pw@example.com", "password": "correct horse battery"}).status_code == 200
+        csrf = {"X-CSRF-Token": client.cookies.get("nexus_csrf", "")}
+        wrong = client.post("/api/auth/change-password", headers=csrf, json={
+            "current_password": "not-the-password", "new_password": "a brand new passphrase"})
+        assert wrong.status_code == 401
+        ok = client.post("/api/auth/change-password", headers=csrf, json={
+            "current_password": "correct horse battery", "new_password": "a brand new passphrase"})
+        assert ok.status_code == 200, ok.text
+        client.post("/api/auth/logout")
+        assert client.post("/api/auth/login", json={
+            "email": "pw@example.com", "password": "correct horse battery"}).status_code == 401
+        assert client.post("/api/auth/login", json={
+            "email": "pw@example.com", "password": "a brand new passphrase"}).status_code == 200
+
+
 def test_off_mode_needs_no_login(tmp_path):
     settings = Settings(db_path=tmp_path / "off.sqlite", providers=[], api_key="",
                         auth_mode="off",
@@ -85,5 +119,5 @@ def test_off_mode_needs_no_login(tmp_path):
     assert settings.auth_mode == "off"
     with TestClient(create_app(settings)) as client:
         assert client.get("/api/runs").status_code == 200
-        assert client.get("/api/auth/me").json() == {"user": None, "auth_mode": "off"}
+        assert client.get("/api/auth/me").json() == {"user": None, "auth_mode": "off", "registration_open": True}
         assert client.post("/api/auth/login", json={"email": "a@b.co", "password": "whatever123"}).status_code == 400

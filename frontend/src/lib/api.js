@@ -99,6 +99,8 @@ export const api = {
   register: (email, password, displayName = '') =>
     request('/api/auth/register', { method: 'POST', body: { email, password, display_name: displayName } }),
   logout: () => request('/api/auth/logout', { method: 'POST' }),
+  changePassword: (currentPassword, newPassword) =>
+    request('/api/auth/change-password', { method: 'POST', body: { current_password: currentPassword, new_password: newPassword } }),
 }
 
 export function exportUrl(id, format) {

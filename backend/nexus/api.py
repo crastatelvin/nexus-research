@@ -87,6 +87,11 @@ class ImportBundleRequest(BaseModel):
     bundle: dict
 
 
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=256)
+    new_password: str = Field(min_length=8, max_length=256)
+
+
 class LoginRequest(BaseModel):
     email: str = Field(min_length=3, max_length=254)
     password: str = Field(min_length=1, max_length=256)
@@ -356,7 +361,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             expires_at=time.time() + SESSION_TTL_SECONDS,
             ip=ip, user_agent=request.headers.get("user-agent", ""),
         )
-        response = JSONResponse({"user": _public_user(user), "auth_mode": settings.auth_mode})
+        response = JSONResponse({"user": _public_user(user), "auth_mode": settings.auth_mode,
+                                 "registration_open": settings.allow_registration})
         secure = _is_secure(request)
         response.set_cookie(SESSION_COOKIE, token, max_age=SESSION_TTL_SECONDS,
                             path="/", httponly=True, samesite="lax", secure=secure)
@@ -377,6 +383,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def register(payload: RegisterRequest, request: Request):
         if settings.auth_mode != "users":
             raise HTTPException(status_code=400, detail="User accounts are not enabled (set NEXUS_AUTH_MODE=users).")
+        if not settings.allow_registration:
+            raise HTTPException(status_code=403, detail="Registration is disabled on this server.")
         email = payload.email.strip().lower()
         if "@" not in email or "." not in email.rsplit("@", 1)[-1]:
             raise HTTPException(status_code=422, detail="Enter a valid email address.")
@@ -395,6 +403,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def login(payload: LoginRequest, request: Request):
         if settings.auth_mode != "users":
             raise HTTPException(status_code=400, detail="User accounts are not enabled (set NEXUS_AUTH_MODE=users).")
+        if not settings.allow_registration:
+            raise HTTPException(status_code=403, detail="Registration is disabled on this server.")
         email = payload.email.strip().lower()
         _check_login_rate(request, email)
         user = await app.state.store.get_user_by_email(email)
@@ -414,17 +424,32 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response.delete_cookie(CSRF_COOKIE, path="/")
         return response
 
+    @auth_api.post("/change-password")
+    async def change_password(payload: ChangePasswordRequest, request: Request):
+        if settings.auth_mode != "users":
+            raise HTTPException(status_code=400, detail="User accounts are not enabled.")
+        token = request.cookies.get(SESSION_COOKIE, "") or _bearer_token(request)
+        user = await app.state.store.get_session_user(hash_token(token)) if token else None
+        if not user:
+            raise HTTPException(status_code=401, detail="Login required.")
+        if not verify_password(payload.current_password, user["password_hash"]):
+            raise HTTPException(status_code=401, detail="Current password is incorrect.")
+        await app.state.store.update_password(user["id"], hash_password(payload.new_password))
+        return {"ok": True}
+
     @auth_api.get("/me")
     async def me(request: Request):
         if settings.auth_mode != "users":
-            return {"user": None, "auth_mode": settings.auth_mode}
+            return {"user": None, "auth_mode": settings.auth_mode,
+                    "registration_open": settings.allow_registration}
         bearer = _bearer_token(request)
         if bearer and settings.api_key and secrets.compare_digest(bearer, settings.api_key):
             return {"user": {"id": "api-key", "email": "api-key", "role": "admin",
                              "display_name": "API key"}, "auth_mode": "users"}
         token = request.cookies.get(SESSION_COOKIE, "") or bearer
         user = await app.state.store.get_session_user(hash_token(token)) if token else None
-        return {"user": _public_user(user) if user else None, "auth_mode": "users"}
+        return {"user": _public_user(user) if user else None, "auth_mode": "users",
+                "registration_open": settings.allow_registration}
 
     app.include_router(auth_api)
 
