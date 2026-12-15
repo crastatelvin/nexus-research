@@ -29,6 +29,17 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 
+from .auth import (
+    CSRF_COOKIE,
+    CSRF_HEADER,
+    SESSION_COOKIE,
+    SESSION_TTL_SECONDS,
+    hash_password,
+    hash_token,
+    new_csrf_token,
+    new_session_token,
+    verify_password,
+)
 from .config import Settings
 from .db import Store
 from .demo import DemoEngine
@@ -36,11 +47,23 @@ from .events import EventBus
 from .export import to_bibtex, to_csv, to_json, to_markdown
 from .llm import LLMRouter
 from .models import AgentEvent, ResearchRequest, RunOptions, StartResponse
+from pydantic import BaseModel, Field
 from .net import HttpClient
 from .orchestrator import Orchestrator
 from .search import SearchAggregator
 
 logger = logging.getLogger("nexus.api")
+
+
+class RegisterRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=8, max_length=256)
+    display_name: str = Field(default="", max_length=80)
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=1, max_length=256)
 
 TERMINAL_EVENTS = {"complete", "error", "cancelled"}
 
@@ -206,26 +229,162 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     # -- auth -------------------------------------------------------------- #
-    def require_auth(request: Request) -> None:
-        if not settings.api_key:
-            return
+    # Modes: off (local dev, no auth) | shared (one bearer key) |
+    # users (accounts + server-side sessions). In users mode a configured
+    # NEXUS_API_KEY still works as an admin API token for scripts.
+    login_attempts: dict[str, list[float]] = {}
+
+    def _bearer_token(request: Request) -> str:
         token = request.headers.get("authorization", "")
         if token.lower().startswith("bearer "):
             token = token[7:]
-        token = token.strip() or request.query_params.get("api_key", "")
-        if not token or not secrets.compare_digest(token, settings.api_key):
-            raise HTTPException(status_code=401, detail="Invalid or missing API key.")
+        return token.strip()
+
+    async def authenticate(request: Request) -> None:
+        request.state.user = None
+        mode = settings.auth_mode
+        if mode == "off":
+            return
+        if mode == "shared":
+            token = _bearer_token(request) or request.query_params.get("api_key", "")
+            if not token or not secrets.compare_digest(token, settings.api_key):
+                raise HTTPException(status_code=401, detail="Invalid or missing API key.")
+            return
+        bearer = _bearer_token(request)
+        if bearer and settings.api_key and secrets.compare_digest(bearer, settings.api_key):
+            request.state.user = {"id": "api-key", "email": "api-key", "role": "admin",
+                                  "display_name": "API key"}
+            return
+        cookie_token = request.cookies.get(SESSION_COOKIE, "")
+        token = bearer or cookie_token or request.query_params.get("api_key", "")
+        user = None
+        if token:
+            user = await app.state.store.get_session_user(hash_token(token))
+        if not user:
+            raise HTTPException(status_code=401, detail="Login required.")
+        request.state.user = user
+        if cookie_token and request.method not in ("GET", "HEAD", "OPTIONS"):
+            header = request.headers.get(CSRF_HEADER, "")
+            cookie = request.cookies.get(CSRF_COOKIE, "")
+            if not header or not cookie or not secrets.compare_digest(header, cookie):
+                raise HTTPException(status_code=403, detail="Missing CSRF token.")
+
+    def _visible_user_id(request: Request) -> str | None:
+        """None = see everything (off/shared/admin); else scope to this user."""
+        if settings.auth_mode != "users":
+            return None
+        user = getattr(request.state, "user", None) or {}
+        if user.get("role") == "admin":
+            return None
+        return user.get("id")
+
+    def _check_run_access(request: Request, run) -> None:
+        scope = _visible_user_id(request)
+        if scope is not None and run.user_id != scope:
+            raise HTTPException(status_code=404, detail="Run not found.")
 
     def rate_limit(request: Request) -> None:
         client = request.client.host if request.client else "unknown"
         if not app.state.limiter.allow(client):
             raise HTTPException(status_code=429, detail="Rate limit exceeded.")
 
-    dependencies = [Depends(rate_limit), Depends(require_auth)]
+    dependencies = [Depends(rate_limit), Depends(authenticate)]
 
     # -- routers ----------------------------------------------------------- #
     api = APIRouter(prefix="/api", dependencies=dependencies)
     legacy = APIRouter(dependencies=dependencies)
+
+    # -- account auth (exempt from `authenticate`; rate-limited only) ------- #
+    auth_api = APIRouter(prefix="/api/auth", dependencies=[Depends(rate_limit)])
+
+    def _public_user(user: dict) -> dict:
+        return {"id": user["id"], "email": user["email"],
+                "display_name": user.get("display_name", ""),
+                "role": user.get("role", "user")}
+
+    def _is_secure(request: Request) -> bool:
+        return request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+
+    async def _start_session(request: Request, user: dict) -> JSONResponse:
+        token = new_session_token()
+        token_hash = hash_token(token)
+        ip = request.client.host if request.client else None
+        await app.state.store.create_session(
+            token_hash=token_hash, user_id=user["id"],
+            expires_at=time.time() + SESSION_TTL_SECONDS,
+            ip=ip, user_agent=request.headers.get("user-agent", ""),
+        )
+        response = JSONResponse({"user": _public_user(user), "auth_mode": settings.auth_mode})
+        secure = _is_secure(request)
+        response.set_cookie(SESSION_COOKIE, token, max_age=SESSION_TTL_SECONDS,
+                            path="/", httponly=True, samesite="lax", secure=secure)
+        response.set_cookie(CSRF_COOKIE, new_csrf_token(), max_age=SESSION_TTL_SECONDS,
+                            path="/", httponly=False, samesite="lax", secure=secure)
+        return response
+
+    def _check_login_rate(request: Request, email: str) -> None:
+        key = f"{request.client.host if request.client else '?'}:{email.lower()}"
+        now = time.time()
+        attempts = [t for t in login_attempts.get(key, []) if now - t < 300]
+        if len(attempts) >= 10:
+            raise HTTPException(status_code=429, detail="Too many login attempts. Try again in a few minutes.")
+        attempts.append(now)
+        login_attempts[key] = attempts
+
+    @auth_api.post("/register")
+    async def register(payload: RegisterRequest, request: Request):
+        if settings.auth_mode != "users":
+            raise HTTPException(status_code=400, detail="User accounts are not enabled (set NEXUS_AUTH_MODE=users).")
+        email = payload.email.strip().lower()
+        if "@" not in email or "." not in email.rsplit("@", 1)[-1]:
+            raise HTTPException(status_code=422, detail="Enter a valid email address.")
+        _check_login_rate(request, email)
+        role = "admin" if await app.state.store.count_users() == 0 else "user"
+        user = await app.state.store.create_user(
+            user_id=str(uuid4()), email=email,
+            password_hash=hash_password(payload.password),
+            display_name=payload.display_name.strip(), role=role,
+        )
+        if user is None:
+            raise HTTPException(status_code=409, detail="An account with that email already exists.")
+        return await _start_session(request, user)
+
+    @auth_api.post("/login")
+    async def login(payload: LoginRequest, request: Request):
+        if settings.auth_mode != "users":
+            raise HTTPException(status_code=400, detail="User accounts are not enabled (set NEXUS_AUTH_MODE=users).")
+        email = payload.email.strip().lower()
+        _check_login_rate(request, email)
+        user = await app.state.store.get_user_by_email(email)
+        # Verify against a dummy hash shape when missing to keep timing uniform-ish.
+        stored = user["password_hash"] if user else "pbkdf2_sha256$600000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+        if not verify_password(payload.password, stored):
+            raise HTTPException(status_code=401, detail="Invalid email or password.")
+        return await _start_session(request, user)
+
+    @auth_api.post("/logout")
+    async def logout(request: Request):
+        token = request.cookies.get(SESSION_COOKIE, "") or _bearer_token(request)
+        if token:
+            await app.state.store.delete_session(hash_token(token))
+        response = JSONResponse({"ok": True})
+        response.delete_cookie(SESSION_COOKIE, path="/")
+        response.delete_cookie(CSRF_COOKIE, path="/")
+        return response
+
+    @auth_api.get("/me")
+    async def me(request: Request):
+        if settings.auth_mode != "users":
+            return {"user": None, "auth_mode": settings.auth_mode}
+        bearer = _bearer_token(request)
+        if bearer and settings.api_key and secrets.compare_digest(bearer, settings.api_key):
+            return {"user": {"id": "api-key", "email": "api-key", "role": "admin",
+                             "display_name": "API key"}, "auth_mode": "users"}
+        token = request.cookies.get(SESSION_COOKIE, "") or bearer
+        user = await app.state.store.get_session_user(hash_token(token)) if token else None
+        return {"user": _public_user(user) if user else None, "auth_mode": "users"}
+
+    app.include_router(auth_api)
 
     # health is intentionally outside auth so load balancers can probe it
     @app.get("/api/health", include_in_schema=True)
@@ -276,7 +435,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return result
 
     @api.post("/runs", response_model=StartResponse, status_code=202)
-    async def create_run(payload: ResearchRequest):
+    async def create_run(payload: ResearchRequest, request: Request):
         options = payload.resolved_options()
         mode = _resolve_mode(options, app.state.llm.available)
         if len(app.state.orchestrator.active) >= settings.max_concurrent_runs:
@@ -284,27 +443,36 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                 detail="Too many concurrent runs. Try again shortly.")
 
         run_id = str(uuid4())
+        owner = _visible_user_id(request)
         await app.state.store.create_run(
             run_id=run_id, question=payload.question, options=options, mode=mode,
+            user_id=owner,
         )
         app.state.orchestrator.spawn(run_id, payload.question, options, mode)
         return StartResponse(run_id=run_id, status="queued")
 
     @api.get("/runs")
-    async def list_runs(limit: int = Query(default=30, ge=1, le=100),
-                        status: str | None = None):
-        runs = await app.state.store.list_runs(limit=limit, status=status)
+    async def list_runs(request: Request, limit: int = Query(default=30, ge=1, le=100),
+                        status: str | None = None, project: str | None = None):
+        runs = await app.state.store.list_runs(
+            limit=limit, status=status, user_id=_visible_user_id(request), project=project,
+        )
         return jsonable_encoder(runs)
 
     @api.get("/runs/{run_id}")
-    async def get_run(run_id: str):
+    async def get_run(run_id: str, request: Request):
         run = await app.state.store.get_run(run_id)
         if run is None:
             raise HTTPException(status_code=404, detail="Run not found.")
+        _check_run_access(request, run)
         return jsonable_encoder(run)
 
     @api.delete("/runs/{run_id}")
-    async def delete_run(run_id: str):
+    async def delete_run(run_id: str, request: Request):
+        existing = await app.state.store.get_run(run_id)
+        if existing is None:
+            raise HTTPException(status_code=404, detail="Run not found.")
+        _check_run_access(request, existing)
         orchestrator = app.state.orchestrator
         orchestrator.cancel(run_id)
         deleted = await app.state.store.delete_run(run_id)
@@ -313,10 +481,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"deleted": True, "run_id": run_id}
 
     @api.post("/runs/{run_id}/cancel")
-    async def cancel_run(run_id: str):
+    async def cancel_run(run_id: str, request: Request):
         run = await app.state.store.get_run(run_id)
         if run is None:
             raise HTTPException(status_code=404, detail="Run not found.")
+        _check_run_access(request, run)
         if run.status in {"complete", "error", "cancelled"}:
             return {"cancelled": False, "status": run.status}
         cancelled = app.state.orchestrator.cancel(run_id)
@@ -324,7 +493,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"cancelled": cancelled, "status": "cancelling"}
 
     @api.get("/runs/{run_id}/events.json")
-    async def events_json(run_id: str, after: int = 0, limit: int = Query(default=500, le=2000)):
+    async def events_json(run_id: str, request: Request, after: int = 0, limit: int = Query(default=500, le=2000)):
+        run = await app.state.store.get_run(run_id)
+        if run is not None:
+            _check_run_access(request, run)
         events = await app.state.bus.replay(run_id, after_seq=after, limit=limit)
         return jsonable_encoder(events)
 
@@ -335,6 +507,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         run = await app.state.store.get_run(run_id)
         if run is None:
             raise HTTPException(status_code=404, detail="Run not found.")
+        _check_run_access(request, run)
 
         try:
             cursor = int(last_event_id) if last_event_id not in (None, "") else after
@@ -389,8 +562,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     @api.get("/runs/{run_id}/export")
-    async def export_run(run_id: str, format: str = Query(default="md")):
+    async def export_run(run_id: str, request: Request, format: str = Query(default="md")):
         run = await app.state.store.get_run(run_id)
+        if run is not None:
+            _check_run_access(request, run)
         if run is None or run.result is None:
             raise HTTPException(status_code=404, detail="Completed run not found.")
 
@@ -408,23 +583,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # -- legacy aliases ---------------------------------------------------- #
     @legacy.post("/research", response_model=StartResponse, status_code=202)
-    async def legacy_create(payload: ResearchRequest):
-        return await create_run(payload)
+    async def legacy_create(payload: ResearchRequest, request: Request):
+        return await create_run(payload, request)
 
     @legacy.get("/research/{run_id}")
-    async def legacy_get(run_id: str):
-        return await get_run(run_id)
+    async def legacy_get(run_id: str, request: Request):
+        return await get_run(run_id, request)
 
     @legacy.get("/latest")
-    async def legacy_latest():
-        run = await app.state.store.get_latest()
+    async def legacy_latest(request: Request):
+        scope = _visible_user_id(request)
+        if scope is None:
+            run = await app.state.store.get_latest()
+        else:
+            runs = await app.state.store.list_runs(limit=1, status="complete", user_id=scope)
+            run = await app.state.store.get_run(runs[0].run_id) if runs else None
         if run is None:
             raise HTTPException(status_code=404, detail="No completed run found.")
         return jsonable_encoder(run)
 
     @legacy.get("/runs")
-    async def legacy_runs(limit: int = Query(default=30, ge=1, le=100)):
-        return await list_runs(limit=limit)
+    async def legacy_runs(request: Request, limit: int = Query(default=30, ge=1, le=100)):
+        return await list_runs(request=request, limit=limit)
 
     @legacy.get("/status")
     async def legacy_status():

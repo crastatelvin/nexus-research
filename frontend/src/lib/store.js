@@ -32,6 +32,9 @@ const initialState = {
   theme: 'dark',
   toast: null,
   exporting: false,
+  user: null,
+  authMode: null,
+  authBusy: false,
 }
 
 function readTheme() {
@@ -84,7 +87,50 @@ export function createStore({ client = api, stream = openEventStream, nav = navi
     if (state.booted) return
     set({ booted: true })
     document.documentElement.dataset.theme = state.theme
-    await Promise.all([loadConfig(), loadHistory()])
+    await Promise.all([loadConfig(), loadMe(), loadHistory()])
+  }
+
+  async function loadMe() {
+    if (!client.me) return
+    try {
+      const data = await client.me()
+      set({ user: data.user || null, authMode: data.auth_mode || null })
+    } catch {
+      /* config fetch will surface real errors */
+    }
+  }
+
+  async function login(email, password) {
+    set({ authBusy: true, error: null })
+    try {
+      const data = await client.login(email, password)
+      set({ user: data.user || null, authMode: data.auth_mode || 'users', authBusy: false })
+      loadHistory()
+      return { ok: true }
+    } catch (error) {
+      set({ authBusy: false, error: error.message })
+      return { ok: false, error: error.message }
+    }
+  }
+
+  async function register(email, password, displayName) {
+    set({ authBusy: true, error: null })
+    try {
+      const data = await client.register(email, password, displayName)
+      set({ user: data.user || null, authMode: data.auth_mode || 'users', authBusy: false })
+      loadHistory()
+      return { ok: true }
+    } catch (error) {
+      set({ authBusy: false, error: error.message })
+      return { ok: false, error: error.message }
+    }
+  }
+
+  async function logout() {
+    try { await client.logout?.() } catch { /* session may already be gone */ }
+    stopStream()
+    set({ user: null, run: null, runId: null, events: [], history: [], connection: 'idle', tab: 'overview', error: null })
+    nav('/')
   }
 
   async function loadConfig() {
@@ -332,6 +378,10 @@ export function createStore({ client = api, stream = openEventStream, nav = navi
   const actions = {
     boot,
     loadHistory,
+    loadMe,
+    login,
+    register,
+    logout,
     start,
     openRun,
     cancel,

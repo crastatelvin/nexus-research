@@ -40,6 +40,10 @@ function makeClient(overrides = {}) {
     getRun: vi.fn(async () => run),
     events: vi.fn(async () => []),
     cancelRun: vi.fn(async () => ({ cancelled: true })),
+    me: vi.fn(async () => ({ user: null, auth_mode: 'users' })),
+    login: vi.fn(async (email) => ({ user: { id: 'u1', email, role: 'user' }, auth_mode: 'users' })),
+    register: vi.fn(async (email) => ({ user: { id: 'u1', email, role: 'admin' }, auth_mode: 'users' })),
+    logout: vi.fn(async () => ({ ok: true })),
     deleteRun: vi.fn(async () => ({ deleted: true })),
     ...overrides,
   }
@@ -142,6 +146,22 @@ describe('research store', () => {
     expect(store.get().theme).not.toBe(before)
     expect(storage.getItem('nexus.theme')).toBe(store.get().theme)
     expect(document.documentElement.dataset.theme).toBe(store.get().theme)
+  })
+
+  it('logs in, tracks the user, and logs out cleanly', async () => {
+    const store = createStore({ client, stream, nav, storage: makeStorage() })
+    await store.boot()
+    expect(store.get().authMode).toBe('users')
+    expect(store.get().user).toBeNull()
+
+    const result = await store.login('ada@example.com', 'correct horse')
+    expect(result.ok).toBe(true)
+    expect(store.get().user.email).toBe('ada@example.com')
+
+    await store.logout()
+    expect(store.get().user).toBeNull()
+    expect(client.logout).toHaveBeenCalled()
+    expect(nav).toHaveBeenLastCalledWith('/')
   })
 
   it('removes a run from history and clears it when open', async () => {

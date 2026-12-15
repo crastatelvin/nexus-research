@@ -224,6 +224,7 @@ class Settings:
     db_path: Path = Path(".nexus/nexus.sqlite")
     cors_origins: list[str] = field(default_factory=lambda: ["*"])
     api_key: str = ""
+    auth_mode: str = ""  # "" derives: shared if api_key set else off; or off|shared|users
     log_level: str = "INFO"
     request_id_header: str = "X-Request-ID"
 
@@ -279,6 +280,10 @@ class Settings:
     metrics_enabled: bool = True
     json_logs: bool = False
 
+    def __post_init__(self) -> None:
+        if not self.auth_mode:
+            self.auth_mode = "shared" if self.api_key else "off"
+
     @classmethod
     def from_env(cls) -> "Settings":
         load_dotenv()
@@ -290,6 +295,7 @@ class Settings:
             db_path=Path(db_raw),
             cors_origins=origins or ["*"],
             api_key=_str("NEXUS_API_KEY"),
+            auth_mode=(_str("NEXUS_AUTH_MODE").lower() or ("shared" if _str("NEXUS_API_KEY") else "off")),
             log_level=_str("NEXUS_LOG_LEVEL", "INFO").upper(),
             rate_limit_per_minute=_int("NEXUS_RATE_LIMIT", 120),
             max_body_bytes=_int("NEXUS_MAX_BODY_BYTES", 2 * 1024 * 1024),
@@ -369,7 +375,8 @@ class Settings:
             "swarm_agents": self.swarm_agents,
             "swarm_max_steps": self.swarm_max_steps,
             "searx_configured": bool(self.searx_url),
-            "auth_required": bool(self.api_key),
+            "auth_required": self.auth_mode != "off",
+            "auth_mode": self.auth_mode,
             "limits": {
                 "max_body_bytes": self.max_body_bytes,
                 "max_concurrent_runs": self.max_concurrent_runs,

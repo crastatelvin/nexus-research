@@ -50,20 +50,20 @@ Verify:
 
 ## Phase 2 — Auth: login / logout / users
 Backend:
-- [ ] `auth.py`: PBKDF2 hashing (600k iters, salted), session token issue/verify (hashed at rest)
-- [ ] DB: `users`, `sessions` tables; `runs.user_id` migration (nullable = legacy)
-- [ ] `NEXUS_AUTH_MODE=off|shared|users` (derived: key set → `shared`, else `off`)
-- [ ] Endpoints: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
-- [ ] Cookie session (`HttpOnly` + CSRF double-submit for mutations), Bearer session token also accepted for API clients
-- [ ] Login rate-limit (per-IP attempts window) + generic errors
-- [ ] Ownership scoping: get/list/cancel/delete/export/SSE filtered by owner (admin sees all); `off` mode = unchanged behaviour
-- [ ] Tests: register/login/logout cycle, cookie rejection after logout, cross-user 404 isolation, `off` mode regression
+- [x] `auth.py`: PBKDF2 hashing (600k iters, salted), session token issue/verify (hashed at rest)
+- [x] DB: `users`, `sessions` tables; `runs.user_id` migration (nullable = legacy)
+- [x] `NEXUS_AUTH_MODE=off|shared|users` (derived: key set → `shared`, else `off`)
+- [x] Endpoints: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
+- [x] Cookie session (`HttpOnly` + CSRF double-submit for mutations), Bearer session token also accepted for API clients
+- [x] Login rate-limit (per-IP attempts window) + generic errors
+- [x] Ownership scoping: get/list/cancel/delete/export/SSE filtered by owner (admin sees all); `off` mode = unchanged behaviour
+- [x] Tests: register/login/logout cycle, cookie rejection after logout, cross-user 404 isolation, `off` mode regression
 
 Frontend:
-- [ ] Login/Register page (glass, animated), route guard in `off`/`users` modes
-- [ ] TopBar: user chip + avatar menu (logout), or "Log in" button
-- [ ] `api.js`: `credentials:'include'`, CSRF header injection; store: `user`, `login/logout/loadMe` actions
-- [ ] Tests: store auth actions with fake client; App renders login when users-mode + anonymous
+- [x] Login/Register page (glass, animated), route guard in `off`/`users` modes
+- [x] TopBar: user chip + avatar menu (logout), or "Log in" button
+- [x] `api.js`: `credentials:'include'`, CSRF header injection; store: `user`, `login/logout/loadMe` actions
+- [x] Tests: store auth actions with fake client; App renders login when users-mode + anonymous
 
 Verify: full cycle via API test + browser smoke (register → run → logout → login → history intact).
 

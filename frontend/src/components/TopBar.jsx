@@ -14,6 +14,9 @@ export default function TopBar() {
   const runId = useStore((s) => s.runId)
   const theme = useStore((s) => s.theme)
   const config = useStore((s) => s.config)
+  const user = useStore((s) => s.user)
+  const authMode = useStore((s) => s.authMode)
+  const logout = useStore((s) => s.actions.logout)
   const setPalette = useStore((s) => s.actions.setPalette)
   const toggleTheme = useStore((s) => s.actions.toggleTheme)
 
@@ -63,6 +66,20 @@ export default function TopBar() {
         <a className="icon-btn" href="#/settings" aria-label="Settings" title="Provider settings">
           <Icon name="gear" />
         </a>
+
+        {authMode === 'users' ? (
+          user ? (
+            <span className="user-chip" title={`${user.email} · ${user.role}`}>
+              <span className="avatar" aria-hidden="true">{(user.display_name || user.email || '?').slice(0, 1).toUpperCase()}</span>
+              <span className="who">{user.display_name || user.email}</span>
+              <button type="button" className="icon-btn" onClick={logout} aria-label="Log out" title="Log out">
+                <Icon name="logout" size={13} />
+              </button>
+            </span>
+          ) : (
+            <a className="btn sm" href="#/login"><Icon name="user" size={13} /> Log in</a>
+          )
+        ) : null}
 
         <button
           type="button"

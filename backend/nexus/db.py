@@ -48,7 +48,28 @@ CREATE TABLE IF NOT EXISTS runs (
     tokens_total     INTEGER NOT NULL DEFAULT 0,
     source_count     INTEGER NOT NULL DEFAULT 0,
     confidence       TEXT,
-    cancel_requested INTEGER NOT NULL DEFAULT 0
+    cancel_requested INTEGER NOT NULL DEFAULT 0,
+    user_id          TEXT,
+    project          TEXT,
+    parent_run_id    TEXT
+);
+
+CREATE TABLE IF NOT EXISTS users (
+    id            TEXT PRIMARY KEY,
+    email         TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    display_name  TEXT NOT NULL DEFAULT '',
+    role          TEXT NOT NULL DEFAULT 'user',
+    created_at    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    expires_at REAL NOT NULL,
+    ip         TEXT,
+    user_agent TEXT
 );
 
 CREATE TABLE IF NOT EXISTS events (
@@ -74,6 +95,8 @@ CREATE INDEX IF NOT EXISTS idx_runs_created ON runs(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_runs_status ON runs(status);
 CREATE INDEX IF NOT EXISTS idx_events_run ON events(run_id, seq);
 CREATE INDEX IF NOT EXISTS idx_cache_expiry ON cache(expires_at);
+CREATE INDEX IF NOT EXISTS idx_runs_user ON runs(user_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 """
 
 TERMINAL = {"complete", "error", "cancelled"}
@@ -104,6 +127,11 @@ class Store:
         def _init():
             with self._conn() as conn:
                 conn.executescript(SCHEMA)
+                # Additive migrations for databases created before v4.
+                cols = {row[1] for row in conn.execute("PRAGMA table_info(runs)")}
+                for name, decl in (("user_id", "TEXT"), ("project", "TEXT"), ("parent_run_id", "TEXT")):
+                    if name not in cols:
+                        conn.execute(f"ALTER TABLE runs ADD COLUMN {name} {decl}")
         await asyncio.to_thread(_init)
 
     async def close(self) -> None:
@@ -111,7 +139,9 @@ class Store:
 
     # -- runs -------------------------------------------------------------- #
     async def create_run(self, *, run_id: str, question: str, options: RunOptions,
-                         mode: str) -> RunEnvelope:
+                         mode: str, user_id: str | None = None,
+                         project: str | None = None,
+                         parent_run_id: str | None = None) -> RunEnvelope:
         now = _now()
         options_json = options.model_dump_json()
 
@@ -119,14 +149,40 @@ class Store:
             with self._conn() as conn:
                 conn.execute(
                     "INSERT INTO runs (run_id, question, options_json, mode, status,"
-                    " created_at, updated_at) VALUES (?, ?, ?, ?, 'queued', ?, ?)",
-                    (run_id, question, options_json, mode, now, now),
+                    " created_at, updated_at, user_id, project, parent_run_id)"
+                    " VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?)",
+                    (run_id, question, options_json, mode, now, now,
+                     user_id, project, parent_run_id),
                 )
         await asyncio.to_thread(_op)
         return RunEnvelope(
             run_id=run_id, question=question, options=options, mode=mode,  # type: ignore[arg-type]
             status="queued", created_at=_parse(now), updated_at=_parse(now),
+            user_id=user_id, project=project, parent_run_id=parent_run_id,
         )
+
+    # -- ownership helpers (Phase 3 builds on these) ----------------------- #
+    async def set_run_project(self, run_id: str, project: str | None) -> None:
+        def _op():
+            with self._conn() as conn:
+                conn.execute("UPDATE runs SET project=?, updated_at=? WHERE run_id=?",
+                             (project, _now(), run_id))
+        await asyncio.to_thread(_op)
+
+    async def list_projects(self, user_id: str | None = None) -> list[str]:
+        def _op():
+            with self._conn() as conn:
+                if user_id:
+                    rows = conn.execute(
+                        "SELECT DISTINCT project FROM runs WHERE project IS NOT NULL AND user_id=? ORDER BY project",
+                        (user_id,),
+                    ).fetchall()
+                else:
+                    rows = conn.execute(
+                        "SELECT DISTINCT project FROM runs WHERE project IS NOT NULL ORDER BY project"
+                    ).fetchall()
+                return [row[0] for row in rows]
+        return await asyncio.to_thread(_op)
 
     async def mark_running(self, run_id: str) -> None:
         now = _now()
@@ -214,18 +270,24 @@ class Store:
         row = await asyncio.to_thread(_op)
         return self._row_to_envelope(row) if row else None
 
-    async def list_runs(self, limit: int = 30, status: str | None = None) -> list[RunSummary]:
+    async def list_runs(self, limit: int = 30, status: str | None = None,
+                        user_id: str | None = None,
+                        project: str | None = None) -> list[RunSummary]:
         limit = max(1, min(100, limit))
 
         def _op():
+            clauses, params = [], []
+            if status:
+                clauses.append("status=?"); params.append(status)
+            if user_id:
+                clauses.append("user_id=?"); params.append(user_id)
+            if project:
+                clauses.append("project=?"); params.append(project)
+            where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
             with self._conn() as conn:
-                if status:
-                    return conn.execute(
-                        "SELECT * FROM runs WHERE status=? ORDER BY created_at DESC LIMIT ?",
-                        (status, limit),
-                    ).fetchall()
                 return conn.execute(
-                    "SELECT * FROM runs ORDER BY created_at DESC LIMIT ?", (limit,)
+                    f"SELECT * FROM runs{where} ORDER BY created_at DESC LIMIT ?",
+                    (*params, limit),
                 ).fetchall()
 
         rows = await asyncio.to_thread(_op)
@@ -267,6 +329,76 @@ class Store:
                 )
                 return cur.rowcount
         return await asyncio.to_thread(_op)
+
+    # -- users & sessions -------------------------------------------------- #
+    async def create_user(self, *, user_id: str, email: str, password_hash: str,
+                          display_name: str = "", role: str = "user") -> dict | None:
+        def _op():
+            with self._conn() as conn:
+                try:
+                    conn.execute(
+                        "INSERT INTO users (id, email, password_hash, display_name, role, created_at)"
+                        " VALUES (?, ?, ?, ?, ?, ?)",
+                        (user_id, email.lower(), password_hash, display_name, role, _now()),
+                    )
+                except sqlite3.IntegrityError:
+                    return None
+                return self._user_by_id(conn, user_id)
+        return await asyncio.to_thread(_op)
+
+    @staticmethod
+    def _user_by_id(conn, user_id: str) -> dict | None:
+        row = conn.execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
+        return dict(row) if row else None
+
+    async def get_user_by_email(self, email: str) -> dict | None:
+        def _op():
+            with self._conn() as conn:
+                row = conn.execute("SELECT * FROM users WHERE email=?",
+                                   (email.lower(),)).fetchone()
+                return dict(row) if row else None
+        return await asyncio.to_thread(_op)
+
+    async def get_user(self, user_id: str) -> dict | None:
+        def _op():
+            with self._conn() as conn:
+                return self._user_by_id(conn, user_id)
+        return await asyncio.to_thread(_op)
+
+    async def count_users(self) -> int:
+        def _op():
+            with self._conn() as conn:
+                return int(conn.execute("SELECT COUNT(*) FROM users").fetchone()[0])
+        return await asyncio.to_thread(_op)
+
+    async def create_session(self, *, token_hash: str, user_id: str,
+                             expires_at: float, ip: str | None = None,
+                             user_agent: str | None = None) -> None:
+        def _op():
+            with self._conn() as conn:
+                conn.execute(
+                    "INSERT INTO sessions (token_hash, user_id, created_at, expires_at, ip, user_agent)"
+                    " VALUES (?, ?, ?, ?, ?, ?)",
+                    (token_hash, user_id, _now(), expires_at, ip, (user_agent or "")[:300]),
+                )
+        await asyncio.to_thread(_op)
+
+    async def get_session_user(self, token_hash: str) -> dict | None:
+        def _op():
+            with self._conn() as conn:
+                row = conn.execute(
+                    "SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id"
+                    " WHERE s.token_hash=? AND s.expires_at > ?",
+                    (token_hash, time.time()),
+                ).fetchone()
+                return dict(row) if row else None
+        return await asyncio.to_thread(_op)
+
+    async def delete_session(self, token_hash: str) -> None:
+        def _op():
+            with self._conn() as conn:
+                conn.execute("DELETE FROM sessions WHERE token_hash=?", (token_hash,))
+        await asyncio.to_thread(_op)
 
     # -- events ------------------------------------------------------------ #
     async def append_event(self, event: AgentEvent) -> int:
@@ -369,6 +501,9 @@ class Store:
             completed_at=_parse(row["completed_at"]) if row["completed_at"] else None,
             error=row["error"],
             result=result,
+            user_id=row["user_id"] if "user_id" in row.keys() else None,
+            project=row["project"] if "project" in row.keys() else None,
+            parent_run_id=row["parent_run_id"] if "parent_run_id" in row.keys() else None,
         )
 
     def _row_to_summary(self, row: sqlite3.Row) -> RunSummary:
@@ -386,6 +521,9 @@ class Store:
             tokens_total=row["tokens_total"],
             source_count=row["source_count"],
             confidence=row["confidence"],
+            user_id=row["user_id"] if "user_id" in row.keys() else None,
+            project=row["project"] if "project" in row.keys() else None,
+            parent_run_id=row["parent_run_id"] if "parent_run_id" in row.keys() else None,
         )
 
 

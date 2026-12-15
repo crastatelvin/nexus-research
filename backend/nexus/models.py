@@ -317,6 +317,9 @@ class RunEnvelope(BaseModel):
     completed_at: datetime | None = None
     error: str | None = None
     result: ResearchResult | None = None
+    user_id: str | None = None
+    project: str | None = None
+    parent_run_id: str | None = None
 
 
 class RunSummary(BaseModel):
@@ -332,6 +335,9 @@ class RunSummary(BaseModel):
     tokens_total: int = 0
     source_count: int = 0
     confidence: str | None = None
+    user_id: str | None = None
+    project: str | None = None
+    parent_run_id: str | None = None
 
 
 class StartResponse(BaseModel):

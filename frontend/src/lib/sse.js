@@ -9,6 +9,7 @@ export async function openEventStream(runId, { after = 0, signal, onEvent, onOpe
       ...(after > 0 ? { 'Last-Event-ID': String(after) } : {}),
     },
     signal,
+    credentials: 'include',
   })
 
   if (!response.ok || !response.body) {

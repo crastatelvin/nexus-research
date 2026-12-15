@@ -8,9 +8,13 @@ import LandingPage from './pages/LandingPage.jsx'
 import RunPage from './pages/RunPage.jsx'
 import HistoryPage from './pages/HistoryPage.jsx'
 import SettingsPage from './pages/SettingsPage.jsx'
+import LoginPage from './pages/LoginPage.jsx'
 
 export default function App() {
   const route = useRoute()
+  const user = useStore((s) => s.user)
+  const authMode = useStore((s) => s.authMode)
+  const booted = useStore((s) => s.booted)
   const actions = useStore((s) => s.actions)
   const paletteOpen = useStore((s) => s.paletteOpen)
   const toast = useStore((s) => s.toast)
@@ -47,7 +51,11 @@ export default function App() {
       <TopBar />
 
       <main className="app-main">
-        {route.name === 'landing' ? <LandingPage /> : null}
+        {booted && authMode === 'users' && !user && route.name !== 'login' && route.name !== 'shared' ? (
+          <LoginPage />
+        ) : route.name === 'login' && authMode === 'users' && !user ? (
+          <LoginPage />
+        ) : route.name === 'landing' ? <LandingPage /> : null}
         {route.name === 'run' ? <RunPage key={route.id} runId={route.id} /> : null}
         {route.name === 'history' ? <HistoryPage /> : null}
         {route.name === 'settings' ? <SettingsPage /> : null}

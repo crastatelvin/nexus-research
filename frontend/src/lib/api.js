@@ -29,15 +29,29 @@ export class ApiError extends Error {
   }
 }
 
+function csrfToken() {
+  try {
+    const match = /(?:^|; )nexus_csrf=([^;]+)/.exec(document.cookie)
+    return match ? decodeURIComponent(match[1]) : ''
+  } catch {
+    return ''
+  }
+}
+
 async function request(path, { method = 'GET', body, signal } = {}) {
   const headers = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   const key = getApiKey()
   if (key) headers.Authorization = `Bearer ${key}`
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase())) {
+    const csrf = csrfToken()
+    if (csrf) headers['X-CSRF-Token'] = csrf
+  }
 
   const response = await fetch(`${BASE}${path}`, {
     method,
     headers,
+    credentials: 'include',
     body: body === undefined ? undefined : JSON.stringify(body),
     signal,
   })
@@ -70,6 +84,11 @@ export const api = {
   deleteRun: (id) => request(`/api/runs/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   events: (id, after = 0) =>
     request(`/api/runs/${encodeURIComponent(id)}/events.json?after=${after}`),
+  me: () => request('/api/auth/me'),
+  login: (email, password) => request('/api/auth/login', { method: 'POST', body: { email, password } }),
+  register: (email, password, displayName = '') =>
+    request('/api/auth/register', { method: 'POST', body: { email, password, display_name: displayName } }),
+  logout: () => request('/api/auth/logout', { method: 'POST' }),
 }
 
 export function exportUrl(id, format) {
