@@ -111,6 +111,28 @@ def test_migrates_pre_v4_database(tmp_path):
     asyncio.run(_go())
 
 
+def test_share_link_public_and_revocable(queued_client):
+    from tests.conftest import wait_for_run
+
+    created = queued_client.post("/api/runs", json={
+        "question": "Shareable question?", "depth": "quick", "mode": "demo"})
+    run_id = created.json()["run_id"]
+    wait_for_run(queued_client, run_id)
+
+    share = queued_client.post(f"/api/runs/{run_id}/share")
+    assert share.status_code == 200, share.text
+    token = share.json()["token"]
+
+    # a fresh client (no cookies) can read the shared brief publicly
+    anon = TestClient(queued_client.app)
+    resp = anon.get(f"/api/shared/{token}")
+    assert resp.status_code == 200
+    assert resp.json()["result"]["question"] == "Shareable question?"
+
+    assert queued_client.delete(f"/api/shared/{token}").status_code == 200
+    assert anon.get(f"/api/shared/{token}").status_code == 404
+
+
 def test_cancel_queued_run(queued_client):
     first = queued_client.post("/api/runs", json={
         "question": "Blocker question one?", "depth": "quick", "mode": "demo"})

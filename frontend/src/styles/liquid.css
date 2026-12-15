@@ -2305,7 +2305,10 @@ ul, ol {
   .tab { padding: 0 8px; font-size: 11.5px; gap: 4px; height: 32px; }
   .tab .count { display: none; }
   .tabs { gap: 2px; padding: 4px; }
-  .top-actions .mode-chip .label { display: inline; }
+  .top-actions .mode-chip .label { display: none; }
+  .top-actions .mode-chip { padding: 0 8px; }
+  .topbar { padding: 0 10px; }
+  .brand-name { font-size: 15px; }
   .top-actions .conn:not(.mode-chip) .label { display: none; }
   .composer-hint { display: none; }
   .stage-rail { gap: 3px; padding: 6px; }

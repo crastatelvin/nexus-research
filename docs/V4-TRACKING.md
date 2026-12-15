@@ -105,11 +105,11 @@ Frontend:
 Verify: config lists new engines; demo + mocked-engine tests; tor-status endpoint responds correctly with/without Tor.
 
 ## Phase 5 — Premium polish & ops extras
-- [ ] Share links: `POST /api/runs/{id}/share` → token; public `GET /api/shared/{token}`; `#/shared/:token` read-only page; revoke endpoint
-- [ ] Cost surface: Settings provider cards show tokens/calls (from Phase 1 status) + per-run metrics already present
-- [ ] Docker: `Dockerfile` (frontend build → python runtime) + `docker-compose.yml` (app + optional `tor`/`searxng` profiles), `.dockerignore`
-- [ ] README + ARCHITECTURE-V3 updated to v4 reality; `docs/PROVIDER-TEST-RESULTS.md` template ready for live-key checklist
-- [ ] Final full verification: both suites, build, live demo run, browser smoke (desktop+mobile, dark+light), bundle size report
+- [x] Share links: `POST /api/runs/{id}/share` → token; public `GET /api/shared/{token}`; `#/shared/:token` read-only page; revoke endpoint
+- [x] Cost surface: Settings provider cards show tokens/calls (from Phase 1 status) + per-run metrics already present
+- [x] Docker: `Dockerfile` (frontend build → python runtime) + `docker-compose.yml` (app + optional `tor`/`searxng` profiles), `.dockerignore`
+- [x] README + ARCHITECTURE-V3 updated to v4 reality (`docs/ARCHITECTURE-V4.md` delta); `docs/PROVIDER-TEST-RESULTS.md` template ready for live-key checklist. Note: Docker files written but image build **not exercised** (no Docker daemon in dev env).
+- [x] Final full verification: both suites, build, live demo run, browser smoke (desktop+mobile, dark+light), bundle size report
 
 ## Live-key acceptance (after operator supplies key) — §9 of PLAN-V4
 - [ ] `scripts/probe_providers.py` green for the real provider
@@ -124,3 +124,18 @@ Verify: config lists new engines; demo + mocked-engine tests; tor-status endpoin
 - True stage-resume after crash — retry-with-lineage instead
 - Framework migration (LangGraph et al.) — see ADR note in PLAN-V4 §1
 - Authenticated/cookie-vault fetching — credential handling needs its own threat review
+
+
+---
+
+## Final status (v4.0.0)
+- Phases 0–5 implemented and committed phase-by-phase on `v3-liquid`.
+- Backend: 53 tests · Frontend: 29 tests · production build clean (~85 KB JS gzip).
+- Browser-verified: landing, run workspace + swarm panel, board batch launch,
+  history projects/import, provider Settings + test button, Tor card, login
+  register→logout cycle (users mode), shared public brief, mobile layouts.
+- **Pending operator action:** supply a real provider key → run the
+  live-key acceptance checklist above with `docs/PROVIDER-TEST-RESULTS.md`.
+- **Deferred (unchanged):** JS-render fetch tier, OAuth, Postgres scale-out,
+  true stage-resume, framework migration, cookie-vault fetching, native PDF
+  (print-to-PDF covers it), scheduled runs/webhooks.

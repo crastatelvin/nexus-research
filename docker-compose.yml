@@ -1,0 +1,35 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      # NEXUS_AUTH_MODE: users   # uncomment for accounts
+      NEXUS_DB_PATH: /data/nexus.sqlite
+      NEXUS_TOR_PROXY: socks5://tor:9050
+      # provider keys go in backend/.env (see backend/.env.example)
+    volumes:
+      - nexus-data:/data
+    depends_on:
+      tor:
+        condition: service_started
+        required: false
+
+  tor:
+    build:
+      context: .
+      dockerfile: Dockerfile.tor
+    profiles: ["tor"]
+    ports:
+      - "9050:9050"
+
+  searxng:
+    image: searxng/searxng:latest
+    profiles: ["searxng"]
+    environment:
+      SEARXNG_BASE_URL: http://localhost:8080/
+    ports:
+      - "8080:8080"
+
+volumes:
+  nexus-data:

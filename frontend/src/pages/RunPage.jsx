@@ -65,6 +65,18 @@ export default function RunPage({ runId }) {
     }
   }
 
+  async function shareRun() {
+    try {
+      const share = await api.createShare(runId)
+      const url = `${window.location.origin}${window.location.pathname}#/shared/${share.token}`.replace('/#/', '/#/')
+      const link = share.url.startsWith('#') ? `${window.location.origin}${window.location.pathname}${share.url}` : url
+      await navigator.clipboard.writeText(link)
+      actions.notify('Share link copied (expires in 7 days)')
+    } catch (err) {
+      actions.notify(err.message)
+    }
+  }
+
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(window.location.href)
@@ -113,6 +125,11 @@ export default function RunPage({ runId }) {
               <button type="button" className="btn ghost sm" onClick={copyLink} title="Copy a shareable link">
                 <Icon name="copy" size={13} /> Link
               </button>
+              {status === 'complete' ? (
+                <button type="button" className="btn ghost sm" onClick={shareRun} title="Create a public read-only share link (7 days)">
+                  <Icon name="share" size={13} /> Share
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="btn ghost sm"

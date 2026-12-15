@@ -12,7 +12,7 @@
 
 <br/>
 
-> **NEXUS Research v3** is a full-stack multi-agent research platform. Five stages — **SCOUT**, **ANALYST**, **VERIFIER**, **CRITIC**, **SCRIBE** — fan out across surface, academic, code, community and onion tiers, then verify every quote against its source before it reaches the brief. Streaming over SSE, UI in Apple Liquid Glass, ~78 KB gzipped frontend, zero heavy dependencies.
+> **NEXUS Research v4** is a full-stack multi-agent research platform. A deterministic five-stage spine (SCOUT → ANALYST → VERIFIER → CRITIC → SCRIBE) is augmented by a **swarm of ReAct researcher agents** that fan out across surface, academic, code, community and onion tiers — then every quote is verified against its source before it reaches the brief. All major LLM provider kinds (OpenAI-compatible, Anthropic, Gemini, Cohere, Azure), accounts with login/logout, queued parallel runs, projects, share links and Docker deployment included.
 
 <br/>
 
@@ -25,7 +25,7 @@
 ## Table of Contents
 
 - [Overview](#overview)
-- [What's new in v3](#whats-new-in-v3)
+- [What's new in v4](#whats-new-in-v4)
 - [Features](#features)
 - [Architecture](#architecture)
 - [Tech Stack](#tech-stack)
@@ -39,7 +39,7 @@
 - [Testing](#testing)
 - [Security Notes](#security-notes)
 
-Detailed design: [`docs/ARCHITECTURE-V3.md`](docs/ARCHITECTURE-V3.md)
+Detailed design: [`docs/ARCHITECTURE-V3.md`](docs/ARCHITECTURE-V3.md) + [`docs/ARCHITECTURE-V4.md`](docs/ARCHITECTURE-V4.md) · Plan & tracking: [`docs/PLAN-V4.md`](docs/PLAN-V4.md), [`docs/V4-TRACKING.md`](docs/V4-TRACKING.md)
 
 ---
 
@@ -55,7 +55,16 @@ NEXUS turns a plain-English question into a structured, cited executive brief �
 
 ---
 
-## What's new in v3
+## What's new in v4
+
+| v3 | v4 |
+|---|---|
+| OpenAI-compatible providers only, no test harness | **All provider kinds** (Anthropic, Gemini, Cohere, Azure + OpenAI-compat) with adapter layer, `/api/providers` test endpoint, probe CLI, Settings UI |
+| Shared bearer key, global runs | **Accounts**: register/login/logout, server-side sessions, per-user ownership (modes: off/shared/users) |
+| One run at a time in UI, 429 past cap | **Queue + batch + runs board + compare**, projects/tags, bundle import/export, follow-up lineage, share links |
+| 5 default engines, stub onion tier | **12 runtime engines** (OpenAlex, Crossref, Semantic Scholar, Europe PMC, Mojeek, GitLab, Stack Exchange, Bing…), Tor status endpoint, citation provenance (accessed_at + Wayback snapshot + quote offsets) |
+| Fixed pipeline only | **Swarm layer**: parallel ReAct workers with search/fetch/retrieve tools + supervisor handoffs over a shared blackboard |
+| Manual uvicorn/npm | **Docker** multi-stage image + compose (optional Tor/SearXNG sidecars) |
 
 | v1/v2 | v3 (`v3-liquid` branch) |
 |---|---|
@@ -142,6 +151,12 @@ cd ../backend && ../.venv/bin/python -m uvicorn main:app --port 8000
 # http://127.0.0.1:8000 — API + UI from one process
 ```
 
+Or with Docker (app + optional Tor/SearXNG sidecars):
+
+```bash
+docker compose --profile tor up --build   # http://localhost:8000
+```
+
 Open the app, ask a question, press **Run research**. With no provider
 configured, `auto` mode resolves to **demo** automatically (deterministic,
 offline, clearly badged).
@@ -181,8 +196,12 @@ offline, clearly badged).
 | code | github | No (token raises rate limits) |
 | community | hackernews | No |
 | onion | ahmia (index) + Tor proxy (fetch) | Tor only for fetching `.onion` pages |
+| academic+ | openalex, crossref, semanticscholar, europepmc | No |
+| code+ | gitlab | No |
+| community+ | stackexchange | No |
+| surface+ | mojeek, bing | Bing needs a key |
 
-Default set (`NEXUS_ENGINES=duckduckgo,wikipedia,arxiv,hackernews,github`) works
+Default set (12 engines incl. the deep-web DB connectors above) works
 with **zero keys**. Results are canonicalised (tracking params stripped),
 fused with reciprocal-rank fusion, weighted by tier + domain-quality priors,
 and diversity-selected (max 3/domain by default).
@@ -247,10 +266,10 @@ Copy `backend/.env.example` to `backend/.env`. Highlights:
 ## Testing
 
 ```bash
-# Backend (23 tests)
+# Backend (50+ tests)
 cd backend && ../.venv/bin/python -m pytest tests -q
 
-# Frontend (26 tests)
+# Frontend (29 tests)
 cd frontend && npm test
 ```
 

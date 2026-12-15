@@ -220,7 +220,7 @@ def _providers_from_env() -> list[ProviderConfig]:
 class Settings:
     # app
     app_name: str = "NEXUS Research"
-    version: str = "3.0.0"
+    version: str = "4.0.0"
     db_path: Path = Path(".nexus/nexus.sqlite")
     cors_origins: list[str] = field(default_factory=lambda: ["*"])
     api_key: str = ""
@@ -239,7 +239,7 @@ class Settings:
     llm_temperature: float = 0.2
 
     # network
-    user_agent: str = "NEXUS-Research/3.0 (+https://github.com/crastatelvin/nexus-research)"
+    user_agent: str = "NEXUS-Research/4.0 (+https://github.com/crastatelvin/nexus-research)"
     http_timeout: float = 20.0
     http_max_bytes: int = 3_000_000
     http_concurrency: int = 12
@@ -293,7 +293,7 @@ class Settings:
         origins = _list("CORS_ORIGINS", ["*"])
         return cls(
             app_name=_str("NEXUS_APP_NAME", "NEXUS Research"),
-            version=_str("NEXUS_VERSION", "3.0.0"),
+            version=_str("NEXUS_VERSION", "4.0.0"),
             db_path=Path(db_raw),
             cors_origins=origins or ["*"],
             api_key=_str("NEXUS_API_KEY"),
@@ -305,7 +305,7 @@ class Settings:
             providers=_providers_from_env(),
             llm_retries=_int("NEXUS_LLM_RETRIES", 2),
             llm_temperature=_float("NEXUS_LLM_TEMPERATURE", 0.2),
-            user_agent=_str("NEXUS_USER_AGENT", "NEXUS-Research/3.0 (+https://github.com/crastatelvin/nexus-research)"),
+            user_agent=_str("NEXUS_USER_AGENT", "NEXUS-Research/4.0 (+https://github.com/crastatelvin/nexus-research)"),
             http_timeout=_float("NEXUS_HTTP_TIMEOUT", 20.0),
             http_max_bytes=_int("NEXUS_HTTP_MAX_BYTES", 3_000_000),
             http_concurrency=_int("NEXUS_HTTP_CONCURRENCY", 12),

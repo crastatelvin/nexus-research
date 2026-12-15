@@ -88,6 +88,8 @@ export const api = {
   setProject: (id, project) =>
     request(`/api/runs/${encodeURIComponent(id)}/project`, { method: 'POST', body: { project } }),
   importBundle: (bundle) => request('/api/runs/import', { method: 'POST', body: { bundle } }),
+  createShare: (id) => request(`/api/runs/${encodeURIComponent(id)}/share`, { method: 'POST' }),
+  sharedRun: (token) => request(`/api/shared/${encodeURIComponent(token)}`),
   cancelRun: (id) => request(`/api/runs/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
   deleteRun: (id) => request(`/api/runs/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   events: (id, after = 0) =>

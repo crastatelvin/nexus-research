@@ -11,6 +11,7 @@ import SettingsPage from './pages/SettingsPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import BoardPage from './pages/BoardPage.jsx'
 import ComparePage from './pages/ComparePage.jsx'
+import SharedPage from './pages/SharedPage.jsx'
 
 export default function App() {
   const route = useRoute()
@@ -63,6 +64,7 @@ export default function App() {
         {route.name === 'settings' ? <SettingsPage /> : null}
         {route.name === 'board' ? <BoardPage /> : null}
         {route.name === 'compare' ? <ComparePage key={`${route.id}-${route.other}`} id={route.id} other={route.other} /> : null}
+        {route.name === 'shared' ? <SharedPage key={route.id} token={route.id} /> : null}
       </main>
 
       <CommandPalette />

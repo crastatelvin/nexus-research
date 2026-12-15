@@ -97,6 +97,14 @@ CREATE INDEX IF NOT EXISTS idx_events_run ON events(run_id, seq);
 CREATE INDEX IF NOT EXISTS idx_cache_expiry ON cache(expires_at);
 CREATE INDEX IF NOT EXISTS idx_runs_user ON runs(user_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+
+CREATE TABLE IF NOT EXISTS shares (
+    token_hash TEXT PRIMARY KEY,
+    run_id     TEXT NOT NULL REFERENCES runs(run_id) ON DELETE CASCADE,
+    created_by TEXT,
+    expires_at REAL NOT NULL,
+    created_at TEXT NOT NULL
+);
 """
 
 TERMINAL = {"complete", "error", "cancelled"}
@@ -404,6 +412,36 @@ class Store:
             with self._conn() as conn:
                 conn.execute("DELETE FROM sessions WHERE token_hash=?", (token_hash,))
         await asyncio.to_thread(_op)
+
+    # -- share links ------------------------------------------------------- #
+    async def create_share(self, *, token_hash: str, run_id: str,
+                           created_by: str | None, expires_at: float) -> None:
+        def _op():
+            with self._conn() as conn:
+                conn.execute(
+                    "INSERT INTO shares (token_hash, run_id, created_by, expires_at, created_at)"
+                    " VALUES (?, ?, ?, ?, ?)",
+                    (token_hash, run_id, created_by, expires_at, _now()),
+                )
+        await asyncio.to_thread(_op)
+
+    async def get_share_run(self, token_hash: str) -> RunEnvelope | None:
+        def _op():
+            with self._conn() as conn:
+                row = conn.execute(
+                    "SELECT r.* FROM shares s JOIN runs r ON r.run_id = s.run_id"
+                    " WHERE s.token_hash=? AND s.expires_at > ?",
+                    (token_hash, time.time()),
+                ).fetchone()
+                return self._row_to_envelope(row) if row else None
+        return await asyncio.to_thread(_op)
+
+    async def delete_share(self, token_hash: str) -> bool:
+        def _op():
+            with self._conn() as conn:
+                cur = conn.execute("DELETE FROM shares WHERE token_hash=?", (token_hash,))
+                return cur.rowcount > 0
+        return await asyncio.to_thread(_op)
 
     # -- events ------------------------------------------------------------ #
     async def append_event(self, event: AgentEvent) -> int:

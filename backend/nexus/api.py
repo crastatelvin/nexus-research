@@ -414,6 +414,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(auth_api)
 
+    shared_api = APIRouter(prefix="/api/shared", dependencies=[Depends(rate_limit)])
+
+    @shared_api.get("/{token}")
+    async def shared_run(token: str):
+        run = await app.state.store.get_share_run(hash_token(token))
+        if run is None or run.result is None:
+            raise HTTPException(status_code=404, detail="Share link not found or expired.")
+        return jsonable_encoder(run)
+
+    app.include_router(shared_api)
+
     # health is intentionally outside auth so load balancers can probe it
     @app.get("/api/health", include_in_schema=True)
     async def health():
@@ -723,6 +734,32 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "X-Accel-Buffering": "no",
             },
         )
+
+    @api.post("/runs/{run_id}/share")
+    async def create_share(run_id: str, request: Request):
+        run = await app.state.store.get_run(run_id)
+        if run is None or run.result is None:
+            raise HTTPException(status_code=404, detail="Completed run not found.")
+        _check_run_access(request, run)
+        token = new_session_token()
+        expires = time.time() + 7 * 24 * 3600  # 7-day default
+        owner = (getattr(request.state, "user", None) or {}).get("id")
+        await app.state.store.create_share(
+            token_hash=hash_token(token), run_id=run_id,
+            created_by=owner, expires_at=expires,
+        )
+        return {"token": token, "url": f"#/shared/{token}",
+                "expires_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(expires))}
+
+    @api.delete("/shared/{token}")
+    async def revoke_share(token: str, request: Request):
+        # Owner-scoped revoke: verify the token belongs to a visible run.
+        run = await app.state.store.get_share_run(hash_token(token))
+        if run is None:
+            raise HTTPException(status_code=404, detail="Share link not found.")
+        _check_run_access(request, run)
+        await app.state.store.delete_share(hash_token(token))
+        return {"revoked": True}
 
     @api.get("/runs/{run_id}/export")
     async def export_run(run_id: str, request: Request, format: str = Query(default="md")):
