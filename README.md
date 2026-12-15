@@ -57,29 +57,33 @@
 
 ## Screenshots
 
-| Landing (dark) | Run workspace + swarm |
+| Landing (dark) | Live run workspace (Bynara · muse-ember) |
 |---|---|
-| <img src="docs/screenshots/v5/landing.png" alt="NEXUS landing page" width="100%"/> | <img src="docs/screenshots/v5/run-overview.png" alt="Run workspace with agent swarm" width="100%"/> |
+| <img src="docs/screenshots/v5/landing.png" alt="NEXUS landing page with sidebar, swarm/pipeline and report-style controls" width="100%"/> | <img src="docs/screenshots/v5/run-live.png" alt="Live standard-depth run: 100% grounding, real ReAct swarm handoffs" width="100%"/> |
 
-| Investigative report | Evidence ledger |
+| Live investigative report | Live evidence ledger |
 |---|---|
-| <img src="docs/screenshots/v5/report.png" alt="Investigative report" width="100%"/> | <img src="docs/screenshots/v5/evidence.png" alt="Evidence with verdicts" width="100%"/> |
+| <img src="docs/screenshots/v5/report-live.png" alt="Live investigative brief with verdict ribbon" width="100%"/> | <img src="docs/screenshots/v5/evidence-live.png" alt="Live findings with supported verdicts and quotes" width="100%"/> |
 
-| Runs board | Providers & Tor |
+| Live sources (archive + provenance) | Runs board |
 |---|---|
-| <img src="docs/screenshots/v5/board.png" alt="Runs board" width="100%"/> | <img src="docs/screenshots/v5/settings.png" alt="Provider settings" width="100%"/> |
+| <img src="docs/screenshots/v5/sources-live.png" alt="Live sources with archive snapshots and quality badges" width="100%"/> | <img src="docs/screenshots/v5/board.png" alt="Runs board with parallel workstreams" width="100%"/> |
 
-| MCP server (for other agents) | CLI |
+| Provider test (real healthy result) | MCP server config |
 |---|---|
-| <img src="docs/screenshots/v5/access-mcp.png" alt="MCP server configuration for other agents" width="100%"/> | <img src="docs/screenshots/v5/access-cli.png" alt="CLI examples" width="100%"/> |
+| <img src="docs/screenshots/v5/settings-live.png" alt="Bynara provider healthy: 46 models listed after a live test" width="100%"/> | <img src="docs/screenshots/v5/access-mcp.png" alt="MCP server configuration for other agents" width="100%"/> |
 
-| Access page (full) | Sign in |
+| CLI examples | Access page (full) |
 |---|---|
-| <img src="docs/screenshots/v5/access.png" alt="MCP, CLI and API access page" width="100%"/> | <img src="docs/screenshots/v5/login.png" alt="Sign in page" width="100%"/> |
+| <img src="docs/screenshots/v5/access-cli.png" alt="CLI examples" width="100%"/> | <img src="docs/screenshots/v5/access.png" alt="MCP, CLI and API access page" width="100%"/> |
 
-| Landing (light) | |
+| Sign in | Landing (light) |
 |---|---|
-| <img src="docs/screenshots/v5/landing-light.png" alt="Landing page in light theme" width="100%"/> | |
+| <img src="docs/screenshots/v5/login.png" alt="Sign in page" width="100%"/> | <img src="docs/screenshots/v5/landing-light.png" alt="Landing page in light theme" width="100%"/> |
+
+> Captured from a real live standard-depth investigative run against
+> **Bynara Router (`muse-ember-1.1-free`)**: 6/6 quotes verbatim-verified,
+> 100% grounding coverage — see [`docs/PROVIDER-TEST-RESULTS.md`](docs/PROVIDER-TEST-RESULTS.md).
 
 ---
 
@@ -218,6 +222,9 @@ Choose per run in the composer (persisted), via API, MCP or CLI:
   does the same headlessly. Keys are never returned by the API.
 - **Resilience:** priority failover, circuit breaker, retries, JSON repair,
   per-run token budgets (9k–130k by depth) and deadlines.
+
+
+<img src="docs/screenshots/v5/settings-live.png" alt="Settings page showing the Bynara provider healthy after a live test: 46 models listed" width="100%"/>
 
 ---
 
