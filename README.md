@@ -72,9 +72,13 @@
 |---|---|
 | <img src="docs/screenshots/v5/board.png" alt="Runs board" width="100%"/> | <img src="docs/screenshots/v5/settings.png" alt="Provider settings" width="100%"/> |
 
-| MCP & CLI access | Sign in |
+| MCP server (for other agents) | CLI |
 |---|---|
-| <img src="docs/screenshots/v5/access.png" alt="MCP and CLI access page" width="100%"/> | <img src="docs/screenshots/v5/login.png" alt="Sign in page" width="100%"/> |
+| <img src="docs/screenshots/v5/access-mcp.png" alt="MCP server configuration for other agents" width="100%"/> | <img src="docs/screenshots/v5/access-cli.png" alt="CLI examples" width="100%"/> |
+
+| Access page (full) | Sign in |
+|---|---|
+| <img src="docs/screenshots/v5/access.png" alt="MCP, CLI and API access page" width="100%"/> | <img src="docs/screenshots/v5/login.png" alt="Sign in page" width="100%"/> |
 
 | Landing (light) | |
 |---|---|
