@@ -79,7 +79,14 @@ export const api = {
   testProvider: (name) => request(`/api/providers/${encodeURIComponent(name)}/test`, { method: 'POST' }),
   createRun: (payload) => request('/api/runs', { method: 'POST', body: payload }),
   getRun: (id) => request(`/api/runs/${encodeURIComponent(id)}`),
-  listRuns: (limit = 24) => request(`/api/runs?limit=${limit}`),
+  listRuns: (limit = 24, project = null) =>
+    request(`/api/runs?limit=${limit}${project ? `&project=${encodeURIComponent(project)}` : ''}`),
+  createBatch: (payload) => request('/api/runs/batch', { method: 'POST', body: payload }),
+  followup: (id, question) => request(`/api/runs/${encodeURIComponent(id)}/followup`, { method: 'POST', body: { question } }),
+  projects: () => request('/api/projects'),
+  setProject: (id, project) =>
+    request(`/api/runs/${encodeURIComponent(id)}/project`, { method: 'POST', body: { project } }),
+  importBundle: (bundle) => request('/api/runs/import', { method: 'POST', body: { bundle } }),
   cancelRun: (id) => request(`/api/runs/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
   deleteRun: (id) => request(`/api/runs/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   events: (id, after = 0) =>

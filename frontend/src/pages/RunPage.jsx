@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { api } from '../lib/api.js'
 import { useStore, useDerived } from '../lib/store.js'
 import { navigate } from '../lib/router.js'
 import { percent } from '../lib/format.js'
@@ -42,6 +44,26 @@ export default function RunPage({ runId }) {
     if (activeStage) return `${activeStage} · ${percent(progress)}`
     return 'Queued…'
   })()
+
+  const [followText, setFollowText] = useState('')
+  const [followBusy, setFollowBusy] = useState(false)
+
+  async function submitFollowup(event) {
+    event.preventDefault()
+    const question = followText.trim()
+    if (!question || !runId || followBusy) return
+    setFollowBusy(true)
+    try {
+      const created = await api.followup(runId, question)
+      actions.notify('Follow-up launched')
+      navigate(`/run/${created.run_id}`)
+      actions.openRun(created.run_id, { force: true })
+    } catch (err) {
+      actions.notify(err.message)
+    } finally {
+      setFollowBusy(false)
+    }
+  }
 
   async function copyLink() {
     try {
@@ -109,6 +131,20 @@ export default function RunPage({ runId }) {
               <Icon name="alert" size={15} />
               <span>{run.error}</span>
             </div>
+          ) : null}
+
+          {status === 'complete' ? (
+            <form className="followup-row" onSubmit={submitFollowup}>
+              <input
+                value={followText}
+                onChange={(e) => setFollowText(e.target.value)}
+                placeholder="Ask a follow-up — starts a linked run…"
+                aria-label="Follow-up question"
+              />
+              <button type="submit" className="btn sm" disabled={followBusy || !followText.trim()}>
+                <Icon name="arrow" size={13} /> Follow up
+              </button>
+            </form>
           ) : null}
         </Glass>
 

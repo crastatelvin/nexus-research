@@ -22,6 +22,21 @@ def to_json(result: ResearchResult) -> str:
     return result.model_dump_json(indent=2)
 
 
+def to_bundle(result: ResearchResult, *, question: str = "", options: dict | None = None,
+              mode: str = "") -> str:
+    """Portable re-importable snapshot of a completed run (see POST /api/runs/import)."""
+    payload = {
+        "format": "nexus-bundle-v1",
+        "version": 1,
+        "exported_at": datetime.now().isoformat(),
+        "question": question or result.question,
+        "options": options or {},
+        "mode": mode or result.mode,
+        "result": result.model_dump(),
+    }
+    return json.dumps(payload, indent=2, ensure_ascii=False)
+
+
 def to_markdown(result: ResearchResult) -> str:
     report = result.report
     lines: list[str] = []

@@ -44,9 +44,9 @@ from .config import Settings
 from .db import Store
 from .demo import DemoEngine
 from .events import EventBus
-from .export import to_bibtex, to_csv, to_json, to_markdown
+from .export import to_bibtex, to_bundle, to_csv, to_json, to_markdown
 from .llm import LLMRouter
-from .models import AgentEvent, ResearchRequest, RunOptions, StartResponse
+from .models import AgentEvent, ResearchRequest, ResearchResult, RunOptions, StartResponse
 from pydantic import BaseModel, Field
 from .net import HttpClient
 from .orchestrator import Orchestrator
@@ -59,6 +59,31 @@ class RegisterRequest(BaseModel):
     email: str = Field(min_length=3, max_length=254)
     password: str = Field(min_length=8, max_length=256)
     display_name: str = Field(default="", max_length=80)
+
+
+class BatchCreateRequest(BaseModel):
+    questions: list[str] = Field(min_length=1, max_length=10)
+    depth: str = "standard"
+    mode: str = "auto"
+    tiers: list[str] | None = None
+    engines: list[str] | None = None
+    project: str | None = None
+
+
+class FollowupRequest(BaseModel):
+    question: str = Field(min_length=3, max_length=600)
+
+
+class ProjectRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+
+
+class SetProjectRequest(BaseModel):
+    project: str | None = Field(default=None, max_length=80)
+
+
+class ImportBundleRequest(BaseModel):
+    bundle: dict
 
 
 class LoginRequest(BaseModel):
@@ -187,6 +212,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.llm = llm
         app.state.search = search
         app.state.orchestrator = orchestrator
+        resumed = await orchestrator.resume_queued()
+        if resumed:
+            logger.info("resumed %s queued run(s)", resumed)
         app.state.limiter = RateLimiter(settings.rate_limit_per_minute)
         app.state.started_at = time.time()
 
@@ -414,6 +442,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {
             "runs": counts,
             "active_contexts": len(app.state.orchestrator.active),
+            "queued_runs": app.state.orchestrator.pending_count,
             "http": dict(app.state.http.stats),
             "llm": app.state.llm.status(),
             "subscribers": {
@@ -434,13 +463,57 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=404, detail=result["error"])
         return result
 
+    @api.post("/runs/batch", response_model=list[StartResponse], status_code=202)
+    async def create_batch(payload: BatchCreateRequest, request: Request):
+        if settings.auth_mode == "users" and not getattr(request.state, "user", None):
+            raise HTTPException(status_code=401, detail="Login required.")
+        created = []
+        for raw_question in payload.questions:
+            question = " ".join(raw_question.split()).strip()
+            if len(question) < 3:
+                continue
+            req = ResearchRequest(question=question, depth=payload.depth,  # type: ignore[arg-type]
+                                  mode=payload.mode, tiers=payload.tiers, engines=payload.engines)
+            options = req.resolved_options()
+            mode = _resolve_mode(options, app.state.llm.available)
+            run_id = str(uuid4())
+            await app.state.store.create_run(
+                run_id=run_id, question=question, options=options, mode=mode,
+                user_id=_visible_user_id(request), project=payload.project,
+            )
+            started = app.state.orchestrator.spawn(run_id, question, options, mode)
+            created.append(StartResponse(run_id=run_id, status=started))
+        if not created:
+            raise HTTPException(status_code=422, detail="No valid questions supplied.")
+        return created
+
+    @api.post("/runs/import", response_model=StartResponse, status_code=201)
+    async def import_bundle(payload: ImportBundleRequest, request: Request):
+        bundle = payload.bundle or {}
+        if str(bundle.get("format", "")).startswith("nexus-bundle") is False:
+            raise HTTPException(status_code=422, detail="Not a NEXUS bundle (missing format marker).")
+        try:
+            result = ResearchResult.model_validate(bundle.get("result") or {})
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(status_code=422, detail=f"Bundle result invalid: {exc}") from exc
+        question = str(bundle.get("question") or result.question or "Imported run")[:600]
+        try:
+            options = RunOptions.model_validate(bundle.get("options") or {})
+        except Exception:
+            options = RunOptions()
+        run_id = str(uuid4())
+        await app.state.store.create_run(
+            run_id=run_id, question=question, options=options,
+            mode=str(bundle.get("mode") or result.mode or "demo"),
+            user_id=_visible_user_id(request),
+        )
+        await app.state.store.set_result(run_id, result)
+        return StartResponse(run_id=run_id, status="complete")
+
     @api.post("/runs", response_model=StartResponse, status_code=202)
     async def create_run(payload: ResearchRequest, request: Request):
         options = payload.resolved_options()
         mode = _resolve_mode(options, app.state.llm.available)
-        if len(app.state.orchestrator.active) >= settings.max_concurrent_runs:
-            raise HTTPException(status_code=429,
-                                detail="Too many concurrent runs. Try again shortly.")
 
         run_id = str(uuid4())
         owner = _visible_user_id(request)
@@ -448,8 +521,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             run_id=run_id, question=payload.question, options=options, mode=mode,
             user_id=owner,
         )
-        app.state.orchestrator.spawn(run_id, payload.question, options, mode)
-        return StartResponse(run_id=run_id, status="queued")
+        started = app.state.orchestrator.spawn(run_id, payload.question, options, mode)
+        return StartResponse(run_id=run_id, status=started)
 
     @api.get("/runs")
     async def list_runs(request: Request, limit: int = Query(default=30, ge=1, le=100),
@@ -488,9 +561,54 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         _check_run_access(request, run)
         if run.status in {"complete", "error", "cancelled"}:
             return {"cancelled": False, "status": run.status}
+        if app.state.orchestrator.dequeue(run_id):
+            await app.state.store.set_error(run_id, "Cancelled by operator.", cancelled=True)
+            await app.state.bus.publish(
+                run_id, type="cancelled", agent="NEXUS", status="cancelled",
+                message="Run cancelled while queued.", data={},
+            )
+            return {"cancelled": True, "status": "cancelled"}
         cancelled = app.state.orchestrator.cancel(run_id)
         await app.state.store.request_cancel(run_id)
         return {"cancelled": cancelled, "status": "cancelling"}
+
+    @api.post("/runs/{run_id}/followup", response_model=StartResponse, status_code=202)
+    async def followup(run_id: str, payload: FollowupRequest, request: Request):
+        parent = await app.state.store.get_run(run_id)
+        if parent is None:
+            raise HTTPException(status_code=404, detail="Run not found.")
+        _check_run_access(request, parent)
+        options = parent.options.model_copy(deep=True)
+        options.mode = parent.mode  # type: ignore[assignment]
+        mode = _resolve_mode(options, app.state.llm.available) if parent.mode == "auto" else parent.mode
+        new_id = str(uuid4())
+        await app.state.store.create_run(
+            run_id=new_id, question=payload.question.strip(), options=options, mode=mode,
+            user_id=_visible_user_id(request), project=parent.project,
+            parent_run_id=run_id,
+        )
+        started = app.state.orchestrator.spawn(new_id, payload.question.strip(), options, mode)
+        return StartResponse(run_id=new_id, status=started)
+
+    @api.get("/projects")
+    async def list_projects(request: Request):
+        names = await app.state.store.list_projects(user_id=_visible_user_id(request))
+        return {"projects": names}
+
+    @api.post("/projects")
+    async def create_project(payload: ProjectRequest):
+        # Projects are implicit (a label on runs); creating one is stateless.
+        return {"name": payload.name.strip()}
+
+    @api.post("/runs/{run_id}/project")
+    async def set_project(run_id: str, payload: SetProjectRequest, request: Request):
+        run = await app.state.store.get_run(run_id)
+        if run is None:
+            raise HTTPException(status_code=404, detail="Run not found.")
+        _check_run_access(request, run)
+        project = payload.project.strip() if payload.project else None
+        await app.state.store.set_run_project(run_id, project or None)
+        return {"run_id": run_id, "project": project or None}
 
     @api.get("/runs/{run_id}/events.json")
     async def events_json(run_id: str, request: Request, after: int = 0, limit: int = Query(default=500, le=2000)):
@@ -577,6 +695,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return _download(to_json(run.result), f"{base}.json", "application/json")
         if fmt == "csv":
             return _download(to_csv(run.result), f"{base}.csv", "text/csv; charset=utf-8")
+        if fmt in {"bundle", "zip"}:
+            body = to_bundle(run.result, question=run.question,
+                             options=run.options.model_dump(), mode=run.mode)
+            return _download(body, f"{base}-bundle.json", "application/json")
         if fmt in {"bib", "bibtex"}:
             return _download(to_bibtex(run.result), f"{base}.bib", "application/x-bibtex")
         raise HTTPException(status_code=400, detail="Unsupported format. Use md, json, csv or bib.")

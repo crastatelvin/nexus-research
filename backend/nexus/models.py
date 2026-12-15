@@ -137,6 +137,8 @@ class ResearchRequest(BaseModel):
     question: str = Field(..., min_length=3, max_length=600)
     depth: Depth = "standard"
     mode: RunMode = "auto"
+    tiers: list[str] | None = None
+    engines: list[str] | None = None
     options: RunOptions | None = None
 
     @field_validator("question")
@@ -148,10 +150,14 @@ class ResearchRequest(BaseModel):
         return cleaned
 
     def resolved_options(self) -> RunOptions:
-        base = self.options.model_copy(deep=True) if self.options else RunOptions()
-        base.depth = self.depth
-        base.mode = self.mode
-        return base
+        merged = (self.options.model_dump() if self.options else RunOptions().model_dump())
+        merged["depth"] = self.depth
+        merged["mode"] = self.mode
+        if self.tiers:
+            merged["tiers"] = self.tiers
+        if self.engines:
+            merged["engines"] = self.engines
+        return RunOptions.model_validate(merged)
 
 
 # --------------------------------------------------------------------------- #

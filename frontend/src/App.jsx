@@ -9,6 +9,8 @@ import RunPage from './pages/RunPage.jsx'
 import HistoryPage from './pages/HistoryPage.jsx'
 import SettingsPage from './pages/SettingsPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
+import BoardPage from './pages/BoardPage.jsx'
+import ComparePage from './pages/ComparePage.jsx'
 
 export default function App() {
   const route = useRoute()
@@ -59,6 +61,8 @@ export default function App() {
         {route.name === 'run' ? <RunPage key={route.id} runId={route.id} /> : null}
         {route.name === 'history' ? <HistoryPage /> : null}
         {route.name === 'settings' ? <SettingsPage /> : null}
+        {route.name === 'board' ? <BoardPage /> : null}
+        {route.name === 'compare' ? <ComparePage key={`${route.id}-${route.other}`} id={route.id} other={route.other} /> : null}
       </main>
 
       <CommandPalette />

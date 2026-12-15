@@ -65,17 +65,59 @@ class Orchestrator:
         self.demo = demo
         self.active: dict[str, ResearchContext] = {}
         self._tasks: dict[str, asyncio.Task] = {}
+        self._pending: list[tuple[str, str, RunOptions, str]] = []
 
     # -- lifecycle --------------------------------------------------------- #
+    @property
+    def pending_count(self) -> int:
+        return len(self._pending)
+
     def spawn(self, run_id: str, question: str, options: RunOptions,
-              mode: str) -> None:
+              mode: str) -> str:
+        """Start now if a slot is free, else queue (FIFO). Returns 'running'|'queued'."""
+        if len(self._tasks) >= max(1, self.settings.max_concurrent_runs):
+            self._pending.append((run_id, question, options, mode))
+            return "queued"
+        self._start(run_id, question, options, mode)
+        return "running"
+
+    def _start(self, run_id: str, question: str, options: RunOptions, mode: str) -> None:
         task = asyncio.create_task(
             self._run(run_id, question, options, mode), name=f"nexus-run-{run_id}"
         )
         self._tasks[run_id] = task
-        task.add_done_callback(lambda _task: self._tasks.pop(run_id, None))
+        task.add_done_callback(lambda _task: self._on_done(run_id))
+
+    def _on_done(self, run_id: str) -> None:
+        self._tasks.pop(run_id, None)
+        limit = max(1, self.settings.max_concurrent_runs)
+        while self._pending and len(self._tasks) < limit:
+            nxt = self._pending.pop(0)
+            self._start(*nxt)
+
+    def dequeue(self, run_id: str) -> bool:
+        """Remove a queued (not yet started) run. True if it was queued."""
+        for index, item in enumerate(self._pending):
+            if item[0] == run_id:
+                self._pending.pop(index)
+                return True
+        return False
+
+    async def resume_queued(self) -> int:
+        """Re-spawn runs left in 'queued' by a previous process. Returns count."""
+        queued = await self.store.list_runs(limit=100, status="queued")
+        resumed = 0
+        for summary in queued:
+            envelope = await self.store.get_run(summary.run_id)
+            if envelope is None:
+                continue
+            self.spawn(envelope.run_id, envelope.question, envelope.options, envelope.mode)
+            resumed += 1
+        return resumed
 
     def cancel(self, run_id: str) -> bool:
+        if self.dequeue(run_id):
+            return True
         context = self.active.get(run_id)
         if context is None:
             return False
@@ -83,6 +125,7 @@ class Orchestrator:
         return True
 
     async def shutdown(self) -> None:
+        self._pending.clear()
         for context in self.active.values():
             context.cancel.set()
         for task in list(self._tasks.values()):

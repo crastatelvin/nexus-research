@@ -126,12 +126,17 @@ class Store:
     async def init(self) -> None:
         def _init():
             with self._conn() as conn:
+                # Migrate pre-v4 `runs` tables BEFORE the schema script runs:
+                # its indexes reference the new columns.
+                exists = conn.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='runs'"
+                ).fetchone()
+                if exists:
+                    cols = {row[1] for row in conn.execute("PRAGMA table_info(runs)")}
+                    for name, decl in (("user_id", "TEXT"), ("project", "TEXT"), ("parent_run_id", "TEXT")):
+                        if name not in cols:
+                            conn.execute(f"ALTER TABLE runs ADD COLUMN {name} {decl}")
                 conn.executescript(SCHEMA)
-                # Additive migrations for databases created before v4.
-                cols = {row[1] for row in conn.execute("PRAGMA table_info(runs)")}
-                for name, decl in (("user_id", "TEXT"), ("project", "TEXT"), ("parent_run_id", "TEXT")):
-                    if name not in cols:
-                        conn.execute(f"ALTER TABLE runs ADD COLUMN {name} {decl}")
         await asyncio.to_thread(_init)
 
     async def close(self) -> None:
@@ -324,7 +329,7 @@ class Store:
             with self._conn() as conn:
                 cur = conn.execute(
                     "UPDATE runs SET status='error', error=?, completed_at=?, updated_at=?"
-                    " WHERE status IN ('queued','running')",
+                    " WHERE status='running'",
                     ("Interrupted by server restart.", now, now),
                 )
                 return cur.rowcount

@@ -63,6 +63,10 @@ export default function TopBar() {
           <Icon name="history" />
         </a>
 
+        <a className="icon-btn" href="#/board" aria-label="Runs board" title="Runs board">
+          <Icon name="grid" />
+        </a>
+
         <a className="icon-btn" href="#/settings" aria-label="Settings" title="Provider settings">
           <Icon name="gear" />
         </a>

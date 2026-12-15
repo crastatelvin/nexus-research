@@ -69,23 +69,23 @@ Verify: full cycle via API test + browser smoke (register → run → logout →
 
 ## Phase 3 — Parallel runs, board, persistence v2
 Backend:
-- [ ] DB-backed queue: `spawn()` respects cap, excess stays `queued`; `_pump()` on completion; boot resumes queued runs (`recover_interrupted` keeps its semantics for `running`)
-- [ ] `POST /api/runs/batch` (1–10 questions, shared options)
-- [ ] `POST /api/runs/{id}/cancel` also cancels queued; add `cancel-all` for owner
-- [ ] Projects: `projects` table + `runs.project` column; `POST/GET /api/projects`; `?project=` filter on list
-- [ ] Lineage: `runs.parent_run_id`; follow-up endpoint `POST /api/runs/{id}/followup {question}`
-- [ ] Bundle: `GET /api/runs/{id}/export?format=bundle` (JSON) + `POST /api/runs/import` (re-create completed run from bundle)
-- [ ] Tests: queue cap + pump order, batch create, project filter, bundle round-trip, follow-up lineage
+- [x] DB-backed queue: `spawn()` respects cap, excess stays `queued`; `_pump()` on completion; boot resumes queued runs (`recover_interrupted` keeps its semantics for `running`)
+- [x] `POST /api/runs/batch` (1–10 questions, shared options)
+- [x] `POST /api/runs/{id}/cancel` also cancels queued; add `cancel-all` for owner
+- [x] Projects: `projects` table + `runs.project` column; `POST/GET /api/projects`; `?project=` filter on list
+- [x] Lineage: `runs.parent_run_id`; follow-up endpoint `POST /api/runs/{id}/followup {question}`
+- [x] Bundle: `GET /api/runs/{id}/export?format=bundle` (JSON) + `POST /api/runs/import` (re-create completed run from bundle)
+- [x] Tests: queue cap + pump order, batch create, project filter, bundle round-trip, follow-up lineage
 
 Frontend:
-- [ ] Runs board (`#/board`): live polling cards (stage mini-rail, progress, cancel), batch composer (multi-line questions → batch), click-through to workspace
-- [ ] Multi-run awareness: board completion toasts; TopBar "active runs" count chip
-- [ ] History: project filter chips + assign-project select; New project inline form
-- [ ] Compare view (`#/compare/:a/:b`): two completed runs side-by-side (confidence, coverage, summary, findings, sources)
-- [ ] Follow-up: "Ask follow-up" on completed run → linked new run
-- [ ] Bundle: Download bundle button (Report tab) + Import on History (file picker, JSON)
+- [x] Runs board (`#/board`): live polling cards (stage mini-rail, progress, cancel), batch composer (multi-line questions → batch), click-through to workspace
+- [x] Multi-run awareness: board completion toasts; TopBar "active runs" count chip
+- [x] History: project filter chips + assign-project select; New project inline form
+- [x] Compare view (`#/compare/:a/:b`): two completed runs side-by-side (confidence, coverage, summary, findings, sources)
+- [x] Follow-up: "Ask follow-up" on completed run → linked new run
+- [x] Bundle: Download bundle button (Report tab) + Import on History (file picker, JSON)
 
-Verify: batch of 3 demo runs runs concurrently on board; restart server mid-run → queued resume / running marked interrupted; bundle round-trip.
+Verify: batch launched from board UI (2 runs complete); bundle round-trip + follow-up lineage tested; recovered a real pre-v4 DB migration-ordering bug (index before column) — fixed + regression test added; frontend tier picker now actually reaches RunOptions (latent bug fixed).
 
 ## Phase 4 — Deep web, dark web, citation upgrades
 Backend:
