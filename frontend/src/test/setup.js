@@ -1,4 +1,8 @@
 import '@testing-library/jest-dom/vitest'
+import { afterEach } from 'vitest'
+import { cleanup } from '@testing-library/react'
+
+afterEach(() => cleanup())
 
 class ResizeObserverStub {
   observe() {}
@@ -25,5 +29,9 @@ if (!window.matchMedia) {
 
 if (!HTMLElement.prototype.scrollIntoView) {
   HTMLElement.prototype.scrollIntoView = function scrollIntoView() {}
+}
+
+if (!window.scrollTo) {
+  window.scrollTo = function scrollTo() {}
 }
 

@@ -1,113 +1,75 @@
-import React from 'react'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import App from './App.jsx'
 
-import App from './App'
-import { createResearchRun, getResearchRun } from './services/api'
-
-vi.mock('./services/api', () => ({
-  createResearchRun: vi.fn(),
-  getResearchRun: vi.fn(),
-  getLatestResearch: vi.fn(),
-  getWebSocketUrl: () => 'ws://localhost:8000/ws',
-}))
-
-class MockWebSocket {
-  static instances = []
-
-  constructor(url) {
-    this.url = url
-    MockWebSocket.instances.push(this)
-    setTimeout(() => this.onopen?.(), 0)
-  }
-
-  close() {
-    this.onclose?.()
-  }
-
-  emit(payload) {
-    this.onmessage?.({ data: JSON.stringify(payload) })
-  }
+function json(payload, status = 200) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  })
 }
 
-const completeRun = {
-  run_id: 'run-1',
-  question: 'What is agentic research?',
-  depth: 'standard',
-  mode: 'demo',
-  status: 'complete',
-  error: null,
-  result: {
-    question: 'What is agentic research?',
-    depth: 'standard',
-    mode: 'demo',
-    queries: ['agentic research latest evidence', 'agentic research expert analysis', 'agentic research risks'],
-    sources: [
-      {
-        title: 'Agentic Research Signal Brief',
-        url: 'https://example.com/agentic',
-        snippet: 'A demo source',
-      },
-    ],
-    findings: [],
-    synthesis: {
-      key_themes: ['Theme one'],
-      consensus_points: ['Consensus'],
-      conflicting_points: ['Conflict'],
-      knowledge_gaps: ['Gap'],
-    },
-    critique: {
-      logical_flaws: ['Flaw'],
-      missing_perspectives: ['Perspective'],
-      bias_risks: ['Bias'],
-      overstatements: ['Overstatement'],
-      reliability_concerns: ['Concern'],
-      confidence: {
-        rating: 'MEDIUM',
-        justification: 'Needs more evidence.',
-      },
-    },
-    report: {
-      executive_summary: 'Summary',
-      background: 'Background',
-      key_findings: ['Finding A', 'Finding B'],
-      analysis: 'Analysis',
-      critical_perspectives: 'Critical',
-      conclusion: 'Conclusion',
-      recommendations: ['Recommendation A'],
-    },
-  },
-}
+beforeEach(() => {
+  window.location.hash = ''
+  global.fetch = vi.fn(async (input) => {
+    const url = String(input)
+    if (url.includes('/api/config')) {
+      return json({
+        app: 'NEXUS Research',
+        depths: ['quick', 'standard', 'deep', 'exhaustive'],
+        default_depth: 'standard',
+        engines: ['duckduckgo'],
+        engines_runtime: ['duckduckgo', 'wikipedia'],
+        llm_available: false,
+        llm_configured: false,
+        tor_configured: false,
+      })
+    }
+    if (url.includes('/api/runs')) return json([])
+    return json({ detail: 'not found' }, 404)
+  })
+})
 
 describe('App', () => {
-  beforeEach(() => {
-    MockWebSocket.instances = []
-    globalThis.WebSocket = MockWebSocket
-    window.WebSocket = MockWebSocket
-    createResearchRun.mockResolvedValue({ run_id: 'run-1', status: 'queued' })
-    getResearchRun.mockResolvedValue(completeRun)
+  it('renders the landing composer and engine strip', async () => {
+    render(<App />)
+    expect(await screen.findByText(/Research that shows its/i)).toBeInTheDocument()
+    expect(await screen.findByText('wikipedia')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText(/What should NEXUS investigate/i)).toBeInTheDocument()
   })
 
-  it('moves from the landing page into the research workspace and loads the report on completion', async () => {
+  it('opens the command palette with the keyboard', async () => {
     render(<App />)
+    await screen.findByText(/Research that shows its/i)
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    expect(await screen.findByRole('dialog', { name: /command palette/i })).toBeInTheDocument()
+    expect(screen.getByPlaceholderText(/Search actions/i)).toBeInTheDocument()
+  })
 
-    fireEvent.change(screen.getByPlaceholderText(/ask NEXUS a research question/i), {
-      target: { value: 'What is agentic research?' },
+  it('routes a run id from the hash into a loading run view', async () => {
+    window.location.hash = '#/run/abc-123'
+    global.fetch = vi.fn(async (input) => {
+      const url = String(input)
+      if (url.includes('/api/config')) {
+        return json({ depths: ['quick'], engines: [], llm_available: false })
+      }
+      if (url.includes('/api/runs/abc-123/events')) return json([])
+      if (url.includes('/api/runs/abc-123')) {
+        return json({
+          run_id: 'abc-123',
+          question: 'What is the evidence on X?',
+          status: 'running',
+          mode: 'demo',
+          progress: 0.1,
+          options: { depth: 'quick' },
+          result: null,
+        })
+      }
+      return json([])
     })
-    fireEvent.click(screen.getByRole('button', { name: /start research/i }))
 
-    expect(await screen.findByText(/Active Research Run/i)).toBeInTheDocument()
-
-    await waitFor(() => expect(MockWebSocket.instances.length).toBeGreaterThan(0))
-    MockWebSocket.instances.at(-1).emit({
-      run_id: 'run-1',
-      event: 'complete',
-      agent: 'NEXUS',
-      status: 'complete',
-      message: 'done',
-    })
-
-    expect(await screen.findByText('Executive Summary')).toBeInTheDocument()
-    expect(screen.getByText('Recommendation A')).toBeInTheDocument()
+    render(<App />)
+    expect(await screen.findByText('What is the evidence on X?')).toBeInTheDocument()
+    expect(screen.getByText(/SCOUT/i)).toBeInTheDocument()
   })
 })

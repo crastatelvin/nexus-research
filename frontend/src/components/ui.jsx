@@ -1,0 +1,122 @@
+/** Shared primitives: glass surface with specular sheen, icons, badges, meters. */
+import { useCallback, useRef } from 'react'
+
+export function Glass({ as: Tag = 'div', className = '', sheen = false, children, ...rest }) {
+  const ref = useRef(null)
+
+  const onPointerMove = useCallback(
+    (event) => {
+      if (!sheen || !ref.current) return
+      const rect = ref.current.getBoundingClientRect()
+      ref.current.style.setProperty('--mx', `${event.clientX - rect.left}px`)
+      ref.current.style.setProperty('--my', `${event.clientY - rect.top}px`)
+    },
+    [sheen],
+  )
+
+  return (
+    <Tag
+      ref={ref}
+      className={`glass${sheen ? ' sheen' : ''} ${className}`.trim()}
+      onPointerMove={sheen ? onPointerMove : undefined}
+      {...rest}
+    >
+      {children}
+    </Tag>
+  )
+}
+
+export function Meter({ value = 0, shimmer = false, label }) {
+  const pct = Math.max(0, Math.min(100, Math.round((value || 0) * 100)))
+  return (
+    <div
+      className={`meter${shimmer ? ' shimmer' : ''}`}
+      style={{ '--value': `${pct}%` }}
+      role="progressbar"
+      aria-valuenow={pct}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-label={label || 'Progress'}
+    />
+  )
+}
+
+export function Ring({ value = 0, label, size = 'md', tone }) {
+  const pct = Math.round((value || 0) * 100)
+  return (
+    <div
+      className={`ring${size === 'sm' ? ' sm' : ''}`}
+      style={{ '--p': pct, ...(tone ? { '--accent': `var(--${tone})` } : {}) }}
+      data-label={label ?? `${pct}%`}
+      title={label ? `${label} — ${pct}%` : `${pct}%`}
+    />
+  )
+}
+
+export function Badge({ tone = 'muted', plain = false, children, className = '' }) {
+  return <span className={`badge tone-${tone}${plain ? ' plain' : ''} ${className}`.trim()}>{children}</span>
+}
+
+const PATHS = {
+  search: 'M11 11l7 7M4.5 10.5a6 6 0 1 1 12 0 6 6 0 0 1-12 0Z',
+  arrow: 'M7 17 17 7M9 7h8v8',
+  command: 'M9 3a3 3 0 0 1 3 3v3H9a3 3 0 1 1 0-6ZM15 3a3 3 0 0 0-3 3v3h3a3 3 0 1 0 0-6ZM9 21a3 3 0 0 0 3-3v-3H9a3 3 0 1 0 0 6ZM15 21a3 3 0 0 1-3-3v-3h3a3 3 0 1 1 0 6Z',
+  play: 'M8 5.5v13l11-6.5-11-6.5Z',
+  stop: 'M7 7h10v10H7z',
+  download: 'M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 19h16',
+  moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z',
+  sun: 'M12 4.2V2m0 20v-2.2M4.2 12H2m20 0h-2.2M5.6 5.6 4 4m16 16-1.6-1.6M5.6 18.4 4 20M18.4 5.6 20 4M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+  history: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 8v4.5l3 1.8',
+  spark: 'M12 3v4m0 10v4M3 12h4m10 0h4M6.3 6.3l2.8 2.8m5.8 5.8 2.8 2.8m0-11.4-2.8 2.8m-5.8 5.8-2.8 2.8',
+  check: 'm5 12.5 4.5 4.5L19 7',
+  alert: 'M12 8v5m0 3.5v.1M10.3 3.6 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0Z',
+  chevron: 'm9 5 7 7-7 7',
+  file: 'M6 2.5h7l5 5V21.5H6V2.5ZM13 2.5v5h5',
+  book: 'M4 4.5A2.5 2.5 0 0 1 6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15ZM20 17H6.5A2.5 2.5 0 0 0 4 19.5',
+  layers: 'm12 3 9 5-9 5-9-5 9-5Zm9 9-9 5-9-5m18 4-9 5-9-5',
+  x: 'M6 6l12 12M18 6 6 18',
+  copy: 'M9 9h11v11H9V9ZM5 15H4V4h11v1',
+  external: 'M14 4h6v6M20 4l-8 8M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
+  fingerprint: 'M12 2a8 8 0 0 0-8 8v3m16 0v-3a8 8 0 0 0-8-8Zm-4 20c0-3 0-5 1-7m-5 6c0-4 0-7 3-9m6 10c0-3 0-6-2-8',
+  layers2: 'M4 7h16M4 12h16M4 17h10',
+}
+
+export function Icon({ name, size = 16, className = '' }) {
+  const path = PATHS[name]
+  if (!path) return null
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d={path} />
+    </svg>
+  )
+}
+
+export function IconText({ name, children, ...rest }) {
+  return (
+    <span {...rest}>
+      <Icon name={name} size={14} /> {children}
+    </span>
+  )
+}
+
+export function Spinner({ size = 16 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" className="spin">
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.2" strokeWidth="2.5" />
+      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+        <animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="0.9s" repeatCount="indefinite" />
+      </path>
+    </svg>
+  )
+}

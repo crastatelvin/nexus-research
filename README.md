@@ -2,504 +2,302 @@
 
 <img src="docs/images/nexus-logo.png" alt="NEXUS Research logo" width="180"/>
 
-
-### A Multi-Agent AI Research Workspace — Watch Four Agents Turn a Question Into a Structured Brief
+### A Multi-Agent AI Research Workspace — Watch Five Agents Turn a Question Into a Verified Brief
 
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![React](https://img.shields.io/badge/React-19.x-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
 [![Vite](https://img.shields.io/badge/Vite-8.x-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
-[![Tailwind](https://img.shields.io/badge/Tailwind_CSS-4.x-38BDF8?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
-[![Groq](https://img.shields.io/badge/Groq-LLaMA_3.3-F55036?style=for-the-badge)](https://groq.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 
 <br/>
 
-> **NEXUS Research** is a full-stack multi-agent AI application that transforms a single research question into a structured executive brief. Four specialized agents — **SCOUT**, **ANALYST**, **CRITIC**, and **SCRIBE** — collaborate through a live pipeline powered by **Groq LLaMA 3.3 / 3.1** models, streaming their progress over WebSockets while rendering a real-time agent topology graph, source evidence, adversarial critique, and an exportable PDF report.
+> **NEXUS Research v3** is a full-stack multi-agent research platform. Five stages — **SCOUT**, **ANALYST**, **VERIFIER**, **CRITIC**, **SCRIBE** — fan out across surface, academic, code, community and onion tiers, then verify every quote against its source before it reaches the brief. Streaming over SSE, UI in Apple Liquid Glass, ~78 KB gzipped frontend, zero heavy dependencies.
 
 <br/>
 
-![Multi-Agent](https://img.shields.io/badge/Agents-SCOUT%20%7C%20ANALYST%20%7C%20CRITIC%20%7C%20SCRIBE-f3b44f?style=for-the-badge) ![Live Pipeline](https://img.shields.io/badge/Live-WebSocket_Events-5aa6ff?style=for-the-badge) ![Token Optimized](https://img.shields.io/badge/Token-Optimized_Free_Tier-b189ff?style=for-the-badge)
+![Multi-Agent](https://img.shields.io/badge/Agents-SCOUT%20%7C%20ANALYST%20%7C%20VERIFIER%20%7C%20CRITIC%20%7C%20SCRIBE-f3b44f?style=for-the-badge) ![Verified Quotes](https://img.shields.io/badge/Quote_Verification-Deterministic-5aa6ff?style=for-the-badge) ![Lightweight](https://img.shields.io/badge/Frontend-78KB_gzip-b189ff?style=for-the-badge)
 
 </div>
 
 ---
 
-## 📋 Table of Contents
+## Table of Contents
 
-- [Overview](#-overview)
-- [Application Preview](#-application-preview)
-- [Features](#-features)
-- [Architecture](#-architecture)
-- [Tech Stack](#-tech-stack)
-- [Project Structure](#-project-structure)
-- [Installation](#-installation)
-- [Usage](#-usage)
-- [The Four Agents](#-the-four-agents)
-- [Token Optimization](#-token-optimization)
-- [API Reference](#-api-reference)
-- [Configuration](#-configuration)
-- [Running Modes](#-running-modes)
-- [Testing](#-testing)
-- [Security Notes](#-security-notes)
-- [Contributing](#-contributing)
+- [Overview](#overview)
+- [What's new in v3](#whats-new-in-v3)
+- [Features](#features)
+- [Architecture](#architecture)
+- [Tech Stack](#tech-stack)
+- [Quick Start](#quick-start)
+- [Usage](#usage)
+- [The Five Agents](#the-five-agents)
+- [Search Tiers & Engines](#search-tiers--engines)
+- [API Reference](#api-reference)
+- [Configuration](#configuration)
+- [Running Modes](#running-modes)
+- [Testing](#testing)
+- [Security Notes](#security-notes)
 
----
-
-## 🧠 Overview
-
-NEXUS Research is a demonstration of how a small, transparent pipeline of specialized LLM agents can outperform a single monolithic prompt — and do it on a **Groq free-tier budget**. Instead of hiding reasoning behind one opaque call, NEXUS decomposes the research task into four visible stages and streams every intermediate state to the browser.
-
-Users can:
-
-- Enter a **plain-English research question**, pick a depth (*standard* / *deep*) and a mode (*auto* / *live* / *demo*)
-- Watch a **live ReactFlow agent graph** animate as each agent takes over — powered by a FastAPI WebSocket
-- See **sources, findings, synthesis, critique, and the final brief** populate the UI in real time
-- Export the completed brief as a **branded, searchable PDF** with one click
-- Run fully offline in **demo mode** (deterministic content, no API key required)
-
-
-The backend is built with **FastAPI** and uses the **Groq Python SDK** against `llama-3.3-70b-versatile` and `llama-3.1-8b-instant`, with **DuckDuckGo** (`AsyncDDGS` + `httpx` HTML fallback) for web search and **BeautifulSoup** for page scraping. Every agent has its own model, temperature, and token cap — routed to keep a full run under a ~12k token budget on the free tier.
+Detailed design: [`docs/ARCHITECTURE-V3.md`](docs/ARCHITECTURE-V3.md)
 
 ---
 
-## 🖼️ Application Preview
+## Overview
 
+NEXUS turns a plain-English question into a structured, cited executive brief — and shows its work at every step. Instead of one opaque LLM call, the pipeline decomposes the question, searches five evidence tiers in parallel, reads and indexes the pages, extracts findings, **verifies each quote verbatim against its source**, attacks the result adversarially, and only then writes the brief.
 
-<div align="center">
-
-### Landing Page
-![Landing Page](docs/screenshots/landing.png)
-
-### Live Agent Topology (Run in Progress)
-![Live Agent Graph](docs/screenshots/agent-graph.png)
-
-### Agent Status Cards + Live Event Feed
-![Agent Cards and Live Feed](docs/screenshots/agent-cards.png)
-
-### Discovered Sources & Critique Panel
-![Sources and Critique](docs/screenshots/sources-critique.png)
-
-### Final Research Report
-![Research Report](docs/screenshots/final-report.png)
-
-### Exported PDF Brief
-![PDF Export](docs/screenshots/pdf-export.png)
-
-</div>
+- Enter a question, pick a **depth** (quick / standard / deep / exhaustive), select **evidence tiers**, choose a **mode** (auto / live / demo)
+- Watch the **five-stage rail** and live trace animate as each agent works (SSE, resumable)
+- Inspect **Overview / Evidence / Sources / Report / Metrics** tabs — citations are clickable in both directions
+- Export as **Markdown, JSON, CSV, BibTeX**, or print/PDF from the browser
+- Run **fully offline in demo mode** — deterministic synthetic evidence through the real verifier, no API key required
 
 ---
 
-## ✨ Features
+## What's new in v3
+
+| v1/v2 | v3 (`v3-liquid` branch) |
+|---|---|
+| 4 agents, WebSocket, ReactFlow graph, Tailwind, axios, framer-motion, jspdf | 5 stages, SSE with replay/resume, custom Liquid Glass CSS, **React only** (252 KB JS / 78 KB gzip) |
+| DuckDuckGo scraping only | 10 engine adapters across 5 tiers (surface / academic / code / community / onion), RRF fusion, domain-quality priors |
+| GPT/Groq SDKs, ~12k token budget | Raw-`httpx` OpenAI-compatible client: priority failover, circuit breaker, JSON repair, per-run token ledger, depth budgets 9k–130k |
+| LLM-judged quality | **Deterministic verification**: quote grounding, coverage, multi-domain agreement — computed in code, never by a model |
+| Ad-hoc scraping | Politeness layer: robots.txt + crawl-delay, per-host rate/concurrency caps, SSRF guard, streaming byte caps, ETag cache |
+| PDF via jspdf | Print stylesheet + MD/JSON/CSV/BibTeX exports |
+
+---
+
+## Features
 
 | Feature | Description |
 |---|---|
-| 🔎 **SCOUT Agent** | Expands a single question into 3–12 targeted search queries, then hits DuckDuckGo (async) and dedupes / de-ads the results |
-| 📚 **ANALYST Agent** | Fetches each source, extracts the top findings with Groq, and synthesizes themes, consensus, conflicts, and knowledge gaps |
-| 🧑‍⚖️ **CRITIC Agent** | Adversarially reviews the synthesis for logical flaws, missing perspectives, bias risk, overstatements, and reliability concerns |
-| ✍️ **SCRIBE Agent** | Produces the final executive brief: summary, background, analysis, critical perspectives, key findings, recommendations, conclusion |
-| 📡 **Live WebSocket Stream** | Normalized agent events (`running` / `searching` / `reading` / `complete` / `error`) push to the browser as they happen |
-| 🌐 **ReactFlow Topology Graph** | Animated live pipeline visualization — edges flow when agents are active, colors match agent roles |
-| 💾 **Semantic Prompt Cache** | Hash-based response cache keyed on `(prompt + model + schema)` — reused identical prompts cost zero tokens |
-| 💸 **Per-Run Token Budget** | Hard guardrail (default **12k tokens/run**) stops the pipeline gracefully before the Groq free tier runs dry |
-| 🎯 **Model Routing** | Cheap `llama-3.1-8b-instant` for SCOUT planning, `llama-3.3-70b-versatile` for ANALYST/CRITIC/SCRIBE |
-| 🔁 **Graceful Fallback** | If DuckDuckGo rate-limits or scraping fails, SCOUT falls back to deterministic demo sources so the run never hangs |
-| 📄 **Native PDF Export** | Text-based jsPDF export — selectable, searchable, and not broken by Tailwind v4 `oklch()` colors |
-| 🧪 **Fully Tested** | Pytest on the backend, Vitest + Testing Library on the frontend, both green |
+| 🔎 **SCOUT** | Decomposes the question into orthogonal sub-questions (LLM-planned, heuristic fallback), fans out across all selected tiers concurrently, fetches + extracts pages, dedupes by simhash, enforces per-domain diversity |
+| 📚 **ANALYST** | Chunks every readable page, builds a hybrid BM25 + embedding index, retrieves evidence per sub-question, extracts findings with quotes |
+| ✅ **VERIFIER** | Locates every quote in its cited source (normalized exact match). Supported / partial / unsupported verdicts feed coverage + confidence |
+| 🧑‍⚖️ **CRITIC** | Adversarial review: logical flaws, missing perspectives, bias risks, overstatements. Confidence is *calibrated against measured grounding*, not vibes |
+| ✍️ **SCRIBE** | Cited brief: executive summary, background, analysis, key findings, critical perspectives, recommendations, limitations, conclusion. Degrades to a labelled deterministic fallback when evidence or budget runs out |
+| 🎛️ **Depths** | quick (4 sources) → exhaustive (22 sources, 130k token budget), each with its own deadline |
+| 🌐 **5 tiers** | Surface web, academic, code, community, onion (Tor) — independently selectable per run |
+| ⚡ **Resilient streaming** | SSE with `Last-Event-ID` resume, jittered reconnect, polling fallback; connection state always visible in the top bar |
+| 🪟 **Liquid Glass UI** | Apple-style glass in dark *and* light, specular rims, ⌘K command palette, keyboard-navigable tabs, reduced-motion + print support, fully responsive |
 
 ---
 
-## 🏗️ Architecture
+## Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────────────┐
-│                       Browser / React 19 + Vite                     │
-│                                                                     │
-│  ┌────────────┐  ┌──────────────┐  ┌──────────────┐  ┌───────────┐  │
-│  │ LandingPage│  │ AgentGraph   │  │ LiveFeed     │  │ Research  │  │
-│  │ (Question +│  │ (ReactFlow — │  │ (WebSocket   │  │ Report +  │  │
-│  │  Depth +   │  │  live edges  │  │  events feed)│  │ PDF Export│  │
-│  │   Mode)    │  │  animated)   │  └──────┬───────┘  └─────┬─────┘  │
-│  └─────┬──────┘  └──────┬───────┘         │                │        │
-│        │ POST /research │   GET /research/:id    WS /ws    │        │
-└────────┼────────────────┼─────────────────┼────────────────┼────────┘
-         │                │                 │                │
-┌────────▼────────────────▼─────────────────▼────────────────▼────────┐
-│                       FastAPI Backend (main.py)                     │
-│                                                                     │
-│  ┌───────────────────────────────────────────────────────────────┐  │
-│  │                    Agent Pipeline (sequential)                │  │
-│  │                                                               │  │
-│  │   SCOUT  ──►  ANALYST  ──►  CRITIC  ──►  SCRIBE               │  │
-│  │   (plan +     (fetch +       (review +    (final brief)       │  │
-│  │    search)     extract +      flag bias)                      │  │
-│  │                synthesize)                                    │  │
-│  └───────────────────────────────────────────────────────────────┘  │
-│                                                                     │
-│  ┌────────────────────┐  ┌─────────────────┐  ┌──────────────────┐  │
-│  │  groq_service.py   │  │ search_service  │  │  scraper_service │  │
-│  │  • model routing   │  │ • AsyncDDGS +   │  │  • httpx + bs4   │  │
-│  │  • prompt cache    │  │   httpx fallback│  │  • concurrent    │  │
-│  │  • token budget    │  │ • ad/redirect   │  │    fetch         │  │
-│  │  • JSON retries    │  │   filter        │  │                  │  │
-│  └────────────────────┘  └─────────────────┘  └──────────────────┘  │
-│                                                                     │
-│  ┌────────────────────┐  ┌─────────────────┐  ┌──────────────────┐  │
-│  │  run_store.py      │  │ demo_service.py │  │  settings.py     │  │
-│  │  In-memory run     │  │ Deterministic   │  │  env-driven      │  │
-│  │  state + events    │  │ fallback path   │  │  config dataclass│  │
-│  └────────────────────┘  └─────────────────┘  └──────────────────┘  │
-└─────────────────────────────────────────────────────────────────────┘
-                                │
-                                ▼
-                    ┌───────────────────────┐
-                    │   Groq Cloud API      │
-                    │ llama-3.3-70b + 3.1-8b│
-                    └───────────────────────┘
+question
+  → SCOUT     plan → fan-out search (5 tiers) → fetch/extract → dedupe
+  → ANALYST   chunk → hybrid index (BM25 + embeddings) → retrieve → findings
+  → VERIFIER  quote grounding → coverage / agreement / domain diversity
+  → CRITIC    adversarial review → calibrated confidence
+  → SCRIBE    cited brief (honest fallbacks) → exports
 ```
+
+- **Backend:** `backend/nexus/` package — `config`, `models`, `db` (SQLite/WAL), `events` (bus), `llm`, `net` (the only network-touching module), `search`, `crawl`, `rag`, `agents`, `orchestrator`, `demo`, `export`, `api`. FastAPI serves the built frontend from `frontend/dist`, so a single process is the whole deployment.
+- **Frontend:** React 19 + Vite, hash router, one external store (`useSyncExternalStore`), pure derivations for stage/progress. No router/state/CSS/icon libraries.
+
+Full details, data model and network policy: **[docs/ARCHITECTURE-V3.md](docs/ARCHITECTURE-V3.md)**.
 
 ---
 
-## 🛠️ Tech Stack
+## Tech Stack
 
-| Layer | Technology |
-|---|---|
-| **Frontend** | React 19, Vite 8, Tailwind CSS 4, Framer Motion, `@xyflow/react`, Axios, jsPDF |
-| **Backend** | FastAPI, Uvicorn, Pydantic 2, Python 3.11+ |
-| **LLM Provider** | Groq Cloud — `llama-3.3-70b-versatile` (ANALYST / CRITIC / SCRIBE), `llama-3.1-8b-instant` (SCOUT) |
-| **Web Search** | `duckduckgo-search` (`AsyncDDGS`) with `httpx` HTML fallback |
-| **Scraping** | `httpx` + `BeautifulSoup4` |
-| **Streaming** | Native FastAPI WebSockets with JSON-encoded `AgentEvent` broadcasts |
-| **Testing** | Pytest (backend), Vitest + Testing Library (frontend) |
-| **Export** | `jspdf` (native text PDF — no screenshot step, no `oklch()` issues) |
+- **Backend:** Python 3.11+, FastAPI, Pydantic v2, `httpx` (HTTP/2 + SOCKS), BeautifulSoup, SQLite (stdlib). No vendor LLM SDKs.
+- **Frontend:** React 19, Vite 8, hand-written Liquid Glass CSS (~2.4k lines). Dev deps only for tests/lint.
+- **Fonts:** self-hosted variable fonts (Inter, Newsreader, JetBrains Mono) — no CDN.
 
 ---
 
-## 📁 Project Structure
-
-```
-nexus-research/
-│
-├── backend/
-│   ├── main.py                     # FastAPI app — /research, /research/:id, /latest, /status, /ws
-│   ├── requirements.txt            # Python deps
-│   ├── .env                        # GROQ_API_KEY + token caps + model routing
-│   │
-│   ├── agents/
-│   │   ├── scout.py                # Query planning + web search
-│   │   ├── analyst.py              # Source reading + extraction + synthesis
-│   │   ├── critic.py               # Adversarial review + confidence rating
-│   │   └── scribe.py               # Final executive brief synthesis
-│   │
-│   ├── services/
-│   │   ├── groq_service.py         # Groq SDK wrapper, prompt cache, token budget
-│   │   ├── search_service.py       # AsyncDDGS + httpx fallback + ad filter
-│   │   ├── scraper_service.py      # httpx + BeautifulSoup page fetcher
-│   │   ├── demo_service.py         # Deterministic offline pipeline
-│   │   ├── run_store.py            # In-memory run state + event log
-│   │   └── settings.py             # Env-driven dataclass config
-│   │
-│   ├── models/
-│   │   └── schemas.py              # Pydantic models — coercive validators for robust LLM JSON
-│   │
-│   └── tests/
-│       └── test_api.py             # Pytest suite — demo-mode end-to-end
-│
-├── frontend/
-│   ├── src/
-│   │   ├── App.jsx                 # Root — landing ↔ research workspace
-│   │   ├── main.jsx                # Vite entry
-│   │   ├── pages/
-│   │   │   ├── LandingPage.jsx     # Hero + preview cards + start form
-│   │   │   └── ResearchPage.jsx    # Live workspace — graph, feed, sources, report
-│   │   ├── components/
-│   │   │   ├── AgentGraph.jsx      # ReactFlow topology with animated edges
-│   │   │   ├── AgentCard.jsx       # Per-agent status card with live pulse
-│   │   │   ├── LiveFeed.jsx        # Scrollable WebSocket event log
-│   │   │   ├── ProgressRing.jsx    # Conic-gradient pipeline progress
-│   │   │   ├── SearchBar.jsx       # Question + depth + mode form
-│   │   │   ├── SourceCard.jsx      # Favicon + domain + snippet + numbered badge
-│   │   │   ├── CritiquePanel.jsx   # Adversarial findings + confidence chip
-│   │   │   ├── ResearchReport.jsx  # Final report sections
-│   │   │   └── ExportButton.jsx    # Native jsPDF export
-│   │   ├── hooks/
-│   │   │   ├── useResearch.js      # Run lifecycle, polling, 404 recovery
-│   │   │   └── useWebSocket.js     # Reconnecting WS client
-│   │   ├── services/
-│   │   │   ├── api.js              # Axios wrappers
-│   │   │   └── agentMeta.js        # Agent colors, tones, status enums
-│   │   └── styles/
-│   │       └── globals.css         # Tailwind + custom panel / graph styles
-│   ├── package.json
-│   └── vite.config.js
-│
-├── sample_outputs/
-│   └── sample_report.md            # Example completed research brief
-│
-├── docs/
-│   └── screenshots/                # README preview images
-│
-├── DECISIONS.md                    # Architecture decisions + trade-offs
-└── README.md
-```
-
----
-
-## 🚀 Installation
+## Quick Start
 
 ### Prerequisites
-- **Python 3.11+**
-- **Node.js 18+**
-- A [Groq API key](https://console.groq.com/keys) *(free tier works great)* — optional if you only want demo mode
+- Python 3.11+
+- Node 20+
 
-### 1. Clone the Repository
-```bash
-git clone https://github.com/your-username/nexus-research.git
-cd nexus-research
-```
+### Backend
 
-### 2. Backend Setup
 ```bash
 cd backend
-python -m venv .venv
-
-# Activate virtual environment
-source .venv/bin/activate        # Linux / macOS
-.venv\Scripts\Activate.ps1       # Windows PowerShell
-
-pip install -r requirements.txt
+python3 -m venv ../.venv
+../.venv/bin/pip install -r requirements.txt
+cp .env.example .env        # optional — demo mode works with no config at all
+../.venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
-### 3. Configure Environment Variables
-Create a `.env` file inside `backend/`:
+### Frontend (dev)
 
 ```bash
-# Groq (optional — leave empty to force demo mode)
-GROQ_API_KEY=your_groq_api_key_here
-
-# Model routing (optional — these are the defaults)
-GROQ_MODEL_SCOUT=llama-3.1-8b-instant
-GROQ_MODEL_ANALYST=llama-3.3-70b-versatile
-GROQ_MODEL_CRITIC=llama-3.3-70b-versatile
-GROQ_MODEL_SCRIBE=llama-3.3-70b-versatile
-
-# Token caps per agent call (optional — defaults shown)
-NEXUS_TOKEN_CAP_SCOUT=320
-NEXUS_TOKEN_CAP_ANALYST_EXTRACT=700
-NEXUS_TOKEN_CAP_ANALYST_SYNTHESIS=600
-NEXUS_TOKEN_CAP_CRITIC=600
-NEXUS_TOKEN_CAP_SCRIBE=1000
-
-# Per-run hard budget — pipeline stops gracefully if exceeded
-NEXUS_TOKEN_BUDGET_PER_RUN=12000
-
-# Search timeout (seconds)
-NEXUS_SEARCH_TIMEOUT_SECONDS=12.0
-```
-
-### 4. Start the Backend
-```bash
-uvicorn main:app --reload --host 127.0.0.1 --port 8000
-```
-API runs at `http://localhost:8000` · Interactive docs at `http://localhost:8000/docs`
-
-### 5. Frontend Setup
-```bash
-cd ../frontend
+cd frontend
 npm install
+npm run dev                  # http://localhost:5173 (proxies /api to :8000)
 ```
 
-Create a `.env` file in `frontend/` (optional — these are the defaults):
+### Single-process (production-style)
 
 ```bash
-VITE_API_URL=http://localhost:8000
-VITE_WS_URL=ws://localhost:8000/ws
+cd frontend && npm run build # → frontend/dist
+cd ../backend && ../.venv/bin/python -m uvicorn main:app --port 8000
+# http://127.0.0.1:8000 — API + UI from one process
 ```
 
-### 6. Start the Frontend
-```bash
-npm run dev
-```
-Frontend runs at `http://localhost:5173`
+Open the app, ask a question, press **Run research**. With no provider
+configured, `auto` mode resolves to **demo** automatically (deterministic,
+offline, clearly badged).
 
 ---
 
-## 💻 Usage
+## Usage
 
-### Starting a Research Run
-1. Open the app at `http://localhost:5173`
-2. Type a research question — e.g. *"How are research teams using AI in due diligence?"*
-3. Choose a **Depth**: `standard` (3 sources) or `deep` (5 sources)
-4. Choose a **Mode**:
-   - **`auto`** — use Groq if the key is set, otherwise fall back to demo
-   - **`live`** — require Groq (errors if no key)
-   - **`demo`** — deterministic local content, no API calls
-5. Click **Start Research**
+1. **Ask** — type a research question on the landing page. Press ⌘↵ to launch.
+2. **Configure** — depth (sources/queries/budget), tiers (surface/academic/code/community/onion), mode (auto/live/demo).
+3. **Watch** — the stage rail and live trace stream each agent's progress; cancel anytime.
+4. **Verify** — Overview shows grounding coverage and confidence; Evidence lists every finding with its quote and verdict; Sources shows where each quote came from. Click `[S1]` anywhere to jump to the source.
+5. **Export** — Report tab → Markdown / JSON / CSV / BibTeX / PDF (print).
 
-### Watching the Pipeline
-The research workspace shows everything that happens in real time:
-
-- **Run topology graph** — animated ReactFlow edges flow between SCOUT → ANALYST → CRITIC → SCRIBE as each agent takes over
-- **Progress ring** — conic gradient shows how many of the four agents are complete
-- **Live feed** — every WebSocket event (`searching`, `reading`, `challenging`, `writing`, …) streams in
-- **Agent cards** — per-agent status, current message, and live pulsing indicator
-
-### Reading the Report
-When SCRIBE finishes, three panels populate:
-
-- **Discovered Evidence** — every source kept, with favicon, domain chip, snippet, and numbered badge
-- **Critic Review** — adversarial findings grouped by category, with a color-coded confidence badge (`HIGH` / `MEDIUM` / `LOW`) and justification
-- **Final Report** — Executive Summary, Background, Analysis, Critical Perspectives, Conclusion, Key Findings, Recommendations, Cited Sources
-
-### Exporting as PDF
-Click **Export PDF** at the top of the final report. NEXUS generates a **native text PDF** (selectable, searchable, branded with cover header and page footers) — no screenshot step, no color-parsing issues.
+⌘K opens the command palette (tabs, exports, cancel, theme, recent runs).
 
 ---
 
-## 🤖 The Four Agents
+## The Five Agents
 
-| Agent | Role | Default Model | Output |
-|---|---|---|---|
-| 🟡 **SCOUT** | Web reconnaissance | `llama-3.1-8b-instant` | 3–12 search queries, deduped ranked sources |
-| 🔵 **ANALYST** | Evidence extraction | `llama-3.3-70b-versatile` | Per-source findings + synthesis (themes, consensus, conflicts, gaps) |
-| 🔴 **CRITIC** | Adversarial review | `llama-3.3-70b-versatile` | Logical flaws, missing perspectives, bias risk, overstatements, confidence rating |
-| 🟣 **SCRIBE** | Report synthesis | `llama-3.3-70b-versatile` | Full executive brief: 5 prose sections + key findings + recommendations |
-
-Each agent runs sequentially, emits structured WebSocket events (`running` → `working status` → `complete`), and pipes its output into the next agent's context.
+| Agent | Job | Failure behaviour |
+|---|---|---|
+| **SCOUT** | Plan → search all tiers → fetch & extract → dedupe → diversity-select | Heuristic queries if planning fails; hard error only if *zero* sources survive |
+| **ANALYST** | Chunk → hybrid index → retrieve → extract findings + synthesis | Template synthesis fallback, labelled |
+| **VERIFIER** | Quote grounding (deterministic) → coverage, agreement, domains | Never fails soft: unverifiable quotes are marked `unsupported`, counted, and surfaced |
+| **CRITIC** | Adversarial review → calibrated confidence | Deterministic critique fallback fed with the *measured* verification numbers |
+| **SCRIBE** | Cited brief from verified findings | Deterministic fallback brief assembled from findings — never a silent empty report |
 
 ---
 
-## 💸 Token Optimization
+## Search Tiers & Engines
 
-NEXUS is engineered to run a full 4-agent pipeline **inside the Groq free-tier budget**. Key techniques applied in `groq_service.py` and `settings.py`:
+| Tier | Engines | Key needed? |
+|---|---|---|
+| surface | duckduckgo, wikipedia, searxng, brave, tavily | No for DDG/Wikipedia; SearXNG needs a URL, Brave/Tavily need API keys |
+| academic | arxiv | No |
+| code | github | No (token raises rate limits) |
+| community | hackernews | No |
+| onion | ahmia (index) + Tor proxy (fetch) | Tor only for fetching `.onion` pages |
 
-| Technique | Impact |
+Default set (`NEXUS_ENGINES=duckduckgo,wikipedia,arxiv,hackernews,github`) works
+with **zero keys**. Results are canonicalised (tracking params stripped),
+fused with reciprocal-rank fusion, weighted by tier + domain-quality priors,
+and diversity-selected (max 3/domain by default).
+
+---
+
+## API Reference
+
+| Route | Description |
 |---|---|
-| **Model routing** | SCOUT (planning) uses the cheap 8B model; heavy reasoning agents use 70B |
-| **Strict per-agent `max_tokens`** | Hard caps stop verbose outputs before they bloat the next agent's prompt |
-| **Low temperatures (0.1–0.3)** | Deterministic outputs = fewer retries |
-| **Semantic prompt cache** | Hash `(normalized_prompt + model + schema)` — identical repeats cost 0 tokens |
-| **Field pruning in prompts** | Only top-N findings pass to CRITIC / SCRIBE instead of the full set |
-| **Per-run token budget** | `NEXUS_TOKEN_BUDGET_PER_RUN` — pipeline returns a partial report rather than failing hard |
-| **JSON retry guardrail** | Smart retries on malformed JSON avoid silent token waste on invalid completions |
+| `GET /api/health` | Status, version, provider availability, run counts |
+| `GET /api/config` | Public config: depths, tiers, engines, flags |
+| `GET /api/metrics` | HTTP/LLM stats, subscribers, uptime |
+| `POST /api/runs` | Create a run → `202 {run_id, status}` |
+| `GET /api/runs?limit=&status=` | Run summaries |
+| `GET /api/runs/{id}` | Full run incl. result |
+| `DELETE /api/runs/{id}` | Cancel + delete |
+| `POST /api/runs/{id}/cancel` | Cooperative cancel |
+| `GET /api/runs/{id}/events` | SSE stream (`Last-Event-ID` resume supported) |
+| `GET /api/runs/{id}/events.json?after=` | Event replay |
+| `GET /api/runs/{id}/export?format=md\|json\|csv\|bibtex` | Download brief |
 
----
+Run creation payload:
 
-## 🔌 API Reference
-
-| Method | Endpoint | Description |
-|---|---|---|
-| `POST` | `/research` | Create a new research run. Body: `{ question, depth, mode }` |
-| `GET` | `/research/{run_id}` | Fetch current run status + result (if complete) |
-| `GET` | `/latest` | Fetch the most recent completed run |
-| `GET` | `/status` | API health + whether Groq is configured |
-| `WS` | `/ws` | Stream normalized `AgentEvent` objects for all active runs |
-
-**Example — start a run:**
-```bash
-curl -X POST http://localhost:8000/research \
-  -H "Content-Type: application/json" \
-  -d '{"question":"How are research teams using AI in due diligence?","depth":"standard","mode":"auto"}'
-```
-
-**Example `AgentEvent` broadcast:**
 ```json
-{
-  "run_id": "a1b2c3d4-...",
-  "event": "agent_status",
-  "agent": "SCOUT",
-  "status": "searching",
-  "message": "Running 4 search queries..."
-}
+{ "question": "Does intermittent fasting improve metabolic health?",
+  "depth": "standard", "mode": "auto",
+  "tiers": ["surface", "academic", "code", "community"] }
 ```
+
+Legacy aliases (`POST /research`, `GET /research/{id}`, `GET /latest`,
+`GET /status`, `/ws`) are preserved for compatibility.
 
 ---
 
-## ⚙️ Configuration
+## Configuration
 
-### Backend (`backend/.env`)
-```bash
-GROQ_API_KEY=...                            # leave empty to force demo
-GROQ_MODEL_SCOUT=llama-3.1-8b-instant
-GROQ_MODEL_ANALYST=llama-3.3-70b-versatile
-GROQ_MODEL_CRITIC=llama-3.3-70b-versatile
-GROQ_MODEL_SCRIBE=llama-3.3-70b-versatile
-NEXUS_TOKEN_CAP_SCOUT=320
-NEXUS_TOKEN_CAP_ANALYST_EXTRACT=700
-NEXUS_TOKEN_CAP_ANALYST_SYNTHESIS=600
-NEXUS_TOKEN_CAP_CRITIC=600
-NEXUS_TOKEN_CAP_SCRIBE=1000
-NEXUS_TOKEN_BUDGET_PER_RUN=12000
-NEXUS_SEARCH_TIMEOUT_SECONDS=12.0
-CORS_ORIGINS=*                              # restrict in production
-```
+Copy `backend/.env.example` to `backend/.env`. Highlights:
 
-### Frontend (`frontend/.env`)
-```bash
-VITE_API_URL=http://localhost:8000
-VITE_WS_URL=ws://localhost:8000/ws
-```
-
----
-
-## 🔄 Running Modes
-
-| Mode | Behavior | When to use |
+| Variable | Default | Purpose |
 |---|---|---|
-| **`auto`** | Use Groq if `GROQ_API_KEY` is set, otherwise fall back to `demo` | Default — safe for any environment |
-| **`live`** | Require Groq. Errors out if no key is configured | Production / real research |
-| **`demo`** | Deterministic offline content, no external calls | Screenshots, demos, CI, offline dev |
+| `NEXUS_PROVIDERS` | — | JSON array of OpenAI-compatible providers (priority, per-agent models) |
+| `GROQ_API_KEY` / `NEXUS_LLM_*` | — | Legacy single-provider config |
+| `NEXUS_ENGINES` | `duckduckgo,wikipedia,arxiv,hackernews,github` | Enabled search engines |
+| `NEXUS_TOR_PROXY` | — | e.g. `socks5://127.0.0.1:9050` — enables `.onion` fetching |
+| `NEXUS_SEARXNG_URL`, `BRAVE_API_KEY`, `TAVILY_API_KEY`, `GITHUB_TOKEN` | — | Optional engines |
+| `NEXUS_API_KEY` | — | Require bearer auth on the API |
+| `NEXUS_DEFAULT_DEPTH` | `standard` | Default run depth |
+| `NEXUS_RESPECT_ROBOTS` | `true` | Honour robots.txt incl. crawl-delay |
+| `NEXUS_ALLOW_PRIVATE_NETWORKS` | `false` | Dev-only escape hatch for the SSRF guard |
 
 ---
 
-## 🧪 Testing
+## Running Modes
+
+- **`auto`** (default) — live models when a provider is healthy, demo otherwise. Local providers are probed at startup; an unreachable one is marked down immediately so runs don't burn retries.
+- **`live`** — requires a reachable provider; rejected up front otherwise.
+- **`demo`** — deterministic synthetic corpus (question-seeded) pushed through the *real* chunker, verifier, critic and exporter. Useful for demos, CI, and UI development with zero network.
+
+---
+
+## Testing
 
 ```bash
-# Backend — Pytest
-cd backend
-pytest
+# Backend (23 tests)
+cd backend && ../.venv/bin/python -m pytest tests -q
 
-# Frontend — Vitest (single run)
-cd ../frontend
-npm test -- --run
+# Frontend (26 tests)
+cd frontend && npm test
+```
 
-# Frontend — lint + production build
-npm run lint
-npm run build
+Backend tests cover the API contract (create/stream/cancel/export, legacy
+routes) and units (URL canonicalisation, extraction, robots matching, citation
+sanitisation, quote verification, demo determinism, LLM JSON repair). Frontend
+tests cover the store's stream lifecycle, event derivations, formatting, and
+landing/palette/run-route rendering.
+
+---
+
+## Security Notes
+
+- **SSRF guard:** private, loopback, link-local and reserved destinations are
+  refused — including after redirects. `.onion` is refused unless Tor is
+  configured. Only `http(s)` schemes are fetched.
+- **Politeness:** robots.txt honoured (longest-match, crawl-delay), per-host
+  concurrency + pacing caps, streaming byte caps on every response.
+- **Hardening (env-gated):** bearer auth, per-IP rate limiting, body-size cap,
+  request IDs, `nosniff` headers, CORS allow-list. `/api/health` stays open for
+  probes.
+- **Demo data is synthetic** and labelled as such in the UI and in every export.
+- Secrets live only in `backend/.env` (git-ignored); never commit keys.
+
+---
+
+## Project Structure
+
+```
+backend/
+  main.py            ASGI entrypoint (create_app)
+  nexus/             config · models · db · events · llm · net · search
+                     crawl · rag · agents · orchestrator · demo · export · api
+  tests/             API + unit tests
+  .env.example       annotated configuration reference
+frontend/
+  src/
+    lib/             api · sse · store · derive · format · router (+ tests)
+    components/      TopBar · Composer · StageRail · Tabs · Overview · Evidence
+                     Sources · ReportView · MetricsView · CommandPalette · …
+    pages/           LandingPage · RunPage · HistoryPage
+    styles/          liquid.css (design system) · fonts.css + vendored fonts
+  vite.config.js     dev proxy /api + /ws → :8000
+docs/
+  ARCHITECTURE-V3.md full design doc
 ```
 
 ---
 
-## 🔒 Security Notes
-
-> This project is built for **local development and demo deployments**. Before any public deployment:
-
-- The backend defaults `CORS_ORIGINS=*` — restrict this to your actual frontend domain
-- `run_store.py` is an in-memory dict — runs don't survive restarts and aren't safe for multi-tenant production use; swap in Redis or a database
-- Never commit your `.env` or expose `GROQ_API_KEY` publicly
-- The scraper follows redirects and fetches arbitrary URLs — consider adding a domain allowlist and hard timeouts in production (both are already in place as sane defaults)
-- `demo` mode is a safe fallback that makes no external network calls
-
----
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature/your-feature`
-3. Commit your changes: `git commit -m 'Add your feature'`
-4. Push: `git push origin feature/your-feature`
-5. Open a Pull Request
-
-**Ideas for improvement:** persistent run storage (Postgres/Redis), multi-turn follow-up questions, streaming Groq responses directly into the report UI, Docker compose for one-command setup, user authentication, per-user run history, alternative LLM providers (Cerebras, Together, Gemini), adaptive pipeline depth based on confidence, export to DOCX / Notion / Markdown, embedding-based semantic cache.
-
----
-
-## License
-
-This project is licensed under the MIT License. See [LICENSE](./LICENSE).
-
-                                    Made with ❤️ for anyone who's ever wanted to watch AI agents think out loud.
-
-                                                      ⭐ Star this repo if you find it useful!
-
-</div>
+Contributions welcome — run both test suites before opening a PR.

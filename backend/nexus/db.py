@@ -1,0 +1,399 @@
+"""SQLite persistence — runs, events, and a small TTL cache.
+
+Design notes
+------------
+* WAL mode, one short-lived connection per operation, executed in a worker
+  thread so the event loop never blocks on disk.
+* Events are append-only and sequenced per run, which is what makes replay
+  (``Last-Event-ID``) exact rather than best-effort.
+* The cache is shared by search, fetch, robots and embeddings. It is pruned
+  opportunistically, never on the hot path.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import sqlite3
+import time
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
+
+from .config import Settings
+from .models import (
+    AgentEvent,
+    ResearchResult,
+    RunEnvelope,
+    RunOptions,
+    RunStatus,
+    RunSummary,
+)
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS runs (
+    run_id           TEXT PRIMARY KEY,
+    question         TEXT NOT NULL,
+    options_json     TEXT NOT NULL,
+    mode             TEXT NOT NULL,
+    status           TEXT NOT NULL,
+    progress         REAL NOT NULL DEFAULT 0,
+    stage            TEXT,
+    created_at       TEXT NOT NULL,
+    updated_at       TEXT NOT NULL,
+    started_at       TEXT,
+    completed_at     TEXT,
+    error            TEXT,
+    result_json      TEXT,
+    metrics_json     TEXT,
+    tokens_total     INTEGER NOT NULL DEFAULT 0,
+    source_count     INTEGER NOT NULL DEFAULT 0,
+    confidence       TEXT,
+    cancel_requested INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS events (
+    run_id     TEXT NOT NULL,
+    seq        INTEGER NOT NULL,
+    ts         TEXT NOT NULL,
+    type       TEXT NOT NULL,
+    agent      TEXT NOT NULL,
+    status     TEXT NOT NULL,
+    message    TEXT NOT NULL,
+    data_json  TEXT,
+    PRIMARY KEY (run_id, seq)
+);
+
+CREATE TABLE IF NOT EXISTS cache (
+    key        TEXT PRIMARY KEY,
+    value      TEXT NOT NULL,
+    expires_at REAL NOT NULL,
+    created_at REAL NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_runs_created ON runs(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_runs_status ON runs(status);
+CREATE INDEX IF NOT EXISTS idx_events_run ON events(run_id, seq);
+CREATE INDEX IF NOT EXISTS idx_cache_expiry ON cache(expires_at);
+"""
+
+TERMINAL = {"complete", "error", "cancelled"}
+
+
+class Store:
+    def __init__(self, settings: Settings):
+        self.settings = settings
+        self.path = Path(settings.db_path)
+        self._write_lock = asyncio.Lock()
+
+    # -- plumbing ---------------------------------------------------------- #
+    @contextmanager
+    def _conn(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(self.path, timeout=10)
+        conn.row_factory = sqlite3.Row
+        try:
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA synchronous=NORMAL")
+            conn.execute("PRAGMA busy_timeout=5000")
+            yield conn
+            conn.commit()
+        finally:
+            conn.close()
+
+    async def init(self) -> None:
+        def _init():
+            with self._conn() as conn:
+                conn.executescript(SCHEMA)
+        await asyncio.to_thread(_init)
+
+    async def close(self) -> None:
+        return None
+
+    # -- runs -------------------------------------------------------------- #
+    async def create_run(self, *, run_id: str, question: str, options: RunOptions,
+                         mode: str) -> RunEnvelope:
+        now = _now()
+        options_json = options.model_dump_json()
+
+        def _op():
+            with self._conn() as conn:
+                conn.execute(
+                    "INSERT INTO runs (run_id, question, options_json, mode, status,"
+                    " created_at, updated_at) VALUES (?, ?, ?, ?, 'queued', ?, ?)",
+                    (run_id, question, options_json, mode, now, now),
+                )
+        await asyncio.to_thread(_op)
+        return RunEnvelope(
+            run_id=run_id, question=question, options=options, mode=mode,  # type: ignore[arg-type]
+            status="queued", created_at=_parse(now), updated_at=_parse(now),
+        )
+
+    async def mark_running(self, run_id: str) -> None:
+        now = _now()
+
+        def _op():
+            with self._conn() as conn:
+                conn.execute(
+                    "UPDATE runs SET status='running', started_at=?, updated_at=?,"
+                    " error=NULL WHERE run_id=?",
+                    (now, now, run_id),
+                )
+        await asyncio.to_thread(_op)
+
+    async def set_progress(self, run_id: str, progress: float, stage: str | None = None) -> None:
+        now = _now()
+
+        def _op():
+            with self._conn() as conn:
+                conn.execute(
+                    "UPDATE runs SET progress=?, stage=COALESCE(?, stage), updated_at=?"
+                    " WHERE run_id=?",
+                    (max(0.0, min(1.0, progress)), stage, now, run_id),
+                )
+        await asyncio.to_thread(_op)
+
+    async def set_result(self, run_id: str, result: ResearchResult) -> None:
+        now = _now()
+        payload = result.model_dump_json()
+        metrics = result.metrics.model_dump_json()
+
+        def _op():
+            with self._conn() as conn:
+                conn.execute(
+                    "UPDATE runs SET status='complete', result_json=?, metrics_json=?,"
+                    " tokens_total=?, source_count=?, confidence=?, progress=1.0,"
+                    " completed_at=?, updated_at=?, error=NULL WHERE run_id=?",
+                    (payload, metrics, result.metrics.tokens_total,
+                     len(result.sources), result.critique.confidence,
+                     now, now, run_id),
+                )
+        await asyncio.to_thread(_op)
+
+    async def set_error(self, run_id: str, error: str, *, cancelled: bool = False) -> None:
+        now = _now()
+        status = "cancelled" if cancelled else "error"
+
+        def _op():
+            with self._conn() as conn:
+                conn.execute(
+                    "UPDATE runs SET status=?, error=?, completed_at=?, updated_at=?"
+                    " WHERE run_id=?",
+                    (status, error[:4000], now, now, run_id),
+                )
+        await asyncio.to_thread(_op)
+
+    async def request_cancel(self, run_id: str) -> None:
+        def _op():
+            with self._conn() as conn:
+                conn.execute("UPDATE runs SET cancel_requested=1 WHERE run_id=?", (run_id,))
+        await asyncio.to_thread(_op)
+
+    async def cancel_requested(self, run_id: str) -> bool:
+        def _op():
+            with self._conn() as conn:
+                row = conn.execute(
+                    "SELECT cancel_requested FROM runs WHERE run_id=?", (run_id,)
+                ).fetchone()
+                return bool(row and row["cancel_requested"])
+        return await asyncio.to_thread(_op)
+
+    async def get_run(self, run_id: str) -> RunEnvelope | None:
+        def _op():
+            with self._conn() as conn:
+                return conn.execute("SELECT * FROM runs WHERE run_id=?", (run_id,)).fetchone()
+        row = await asyncio.to_thread(_op)
+        return self._row_to_envelope(row) if row else None
+
+    async def get_latest(self) -> RunEnvelope | None:
+        def _op():
+            with self._conn() as conn:
+                return conn.execute(
+                    "SELECT * FROM runs WHERE status='complete'"
+                    " ORDER BY completed_at DESC LIMIT 1"
+                ).fetchone()
+        row = await asyncio.to_thread(_op)
+        return self._row_to_envelope(row) if row else None
+
+    async def list_runs(self, limit: int = 30, status: str | None = None) -> list[RunSummary]:
+        limit = max(1, min(100, limit))
+
+        def _op():
+            with self._conn() as conn:
+                if status:
+                    return conn.execute(
+                        "SELECT * FROM runs WHERE status=? ORDER BY created_at DESC LIMIT ?",
+                        (status, limit),
+                    ).fetchall()
+                return conn.execute(
+                    "SELECT * FROM runs ORDER BY created_at DESC LIMIT ?", (limit,)
+                ).fetchall()
+
+        rows = await asyncio.to_thread(_op)
+        return [self._row_to_summary(row) for row in rows]
+
+    async def delete_run(self, run_id: str) -> bool:
+        def _op():
+            with self._conn() as conn:
+                cur = conn.execute("DELETE FROM runs WHERE run_id=?", (run_id,))
+                conn.execute("DELETE FROM events WHERE run_id=?", (run_id,))
+                return cur.rowcount > 0
+        return await asyncio.to_thread(_op)
+
+    async def counts(self) -> dict[str, int]:
+        def _op():
+            with self._conn() as conn:
+                rows = conn.execute("SELECT status, COUNT(*) AS n FROM runs GROUP BY status").fetchall()
+                total = conn.execute("SELECT COUNT(*) FROM runs").fetchone()[0]
+                return {row["status"]: row["n"] for row in rows}, total
+        by_status, total = await asyncio.to_thread(_op)
+        return {
+            "total": total,
+            "active": by_status.get("queued", 0) + by_status.get("running", 0),
+            "complete": by_status.get("complete", 0),
+            "error": by_status.get("error", 0),
+            "cancelled": by_status.get("cancelled", 0),
+        }
+
+    async def recover_interrupted(self) -> int:
+        """Runs that were mid-flight when the process died can never resume."""
+        now = _now()
+
+        def _op():
+            with self._conn() as conn:
+                cur = conn.execute(
+                    "UPDATE runs SET status='error', error=?, completed_at=?, updated_at=?"
+                    " WHERE status IN ('queued','running')",
+                    ("Interrupted by server restart.", now, now),
+                )
+                return cur.rowcount
+        return await asyncio.to_thread(_op)
+
+    # -- events ------------------------------------------------------------ #
+    async def append_event(self, event: AgentEvent) -> int:
+        async with self._write_lock:
+            def _op():
+                with self._conn() as conn:
+                    row = conn.execute(
+                        "SELECT COALESCE(MAX(seq), 0) + 1 FROM events WHERE run_id=?",
+                        (event.run_id,),
+                    ).fetchone()
+                    seq = int(row[0])
+                    conn.execute(
+                        "INSERT INTO events (run_id, seq, ts, type, agent, status, message, data_json)"
+                        " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        (event.run_id, seq, event.ts, event.type, event.agent,
+                         event.status, event.message,
+                         json.dumps(event.data, ensure_ascii=False) if event.data else None),
+                    )
+                    return seq
+            return await asyncio.to_thread(_op)
+
+    async def get_events(self, run_id: str, after_seq: int = 0, limit: int = 500) -> list[AgentEvent]:
+        def _op():
+            with self._conn() as conn:
+                return conn.execute(
+                    "SELECT * FROM events WHERE run_id=? AND seq>? ORDER BY seq ASC LIMIT ?",
+                    (run_id, after_seq, max(1, min(2000, limit))),
+                ).fetchall()
+
+        rows = await asyncio.to_thread(_op)
+        return [
+            AgentEvent(
+                run_id=row["run_id"], seq=row["seq"], ts=row["ts"], type=row["type"],
+                agent=row["agent"], status=row["status"], message=row["message"],
+                data=json.loads(row["data_json"]) if row["data_json"] else None,
+            )
+            for row in rows
+        ]
+
+    # -- cache ------------------------------------------------------------- #
+    async def cache_get(self, key: str) -> Any | None:
+        now = time.time()
+
+        def _op():
+            with self._conn() as conn:
+                return conn.execute(
+                    "SELECT value, expires_at FROM cache WHERE key=?", (key,)
+                ).fetchone()
+
+        row = await asyncio.to_thread(_op)
+        if not row or row["expires_at"] < now:
+            return None
+        try:
+            return json.loads(row["value"])
+        except json.JSONDecodeError:
+            return None
+
+    async def cache_set(self, key: str, value: Any, ttl: int) -> None:
+        now = time.time()
+        payload = json.dumps(value, ensure_ascii=False)
+
+        def _op():
+            with self._conn() as conn:
+                conn.execute(
+                    "INSERT INTO cache (key, value, expires_at, created_at) VALUES (?, ?, ?, ?)"
+                    " ON CONFLICT(key) DO UPDATE SET value=excluded.value,"
+                    " expires_at=excluded.expires_at, created_at=excluded.created_at",
+                    (key, payload, now + ttl, now),
+                )
+        await asyncio.to_thread(_op)
+
+    async def cache_prune(self) -> int:
+        now = time.time()
+
+        def _op():
+            with self._conn() as conn:
+                cur = conn.execute("DELETE FROM cache WHERE expires_at < ?", (now,))
+                return cur.rowcount
+        return await asyncio.to_thread(_op)
+
+    # -- mappers ----------------------------------------------------------- #
+    def _row_to_envelope(self, row: sqlite3.Row) -> RunEnvelope:
+        result = None
+        if row["result_json"]:
+            try:
+                result = ResearchResult.model_validate_json(row["result_json"])
+            except Exception:
+                result = None
+        return RunEnvelope(
+            run_id=row["run_id"],
+            question=row["question"],
+            options=RunOptions.model_validate_json(row["options_json"]),
+            mode=row["mode"],
+            status=row["status"],
+            progress=row["progress"],
+            stage=row["stage"],
+            created_at=_parse(row["created_at"]),
+            updated_at=_parse(row["updated_at"]),
+            started_at=_parse(row["started_at"]) if row["started_at"] else None,
+            completed_at=_parse(row["completed_at"]) if row["completed_at"] else None,
+            error=row["error"],
+            result=result,
+        )
+
+    def _row_to_summary(self, row: sqlite3.Row) -> RunSummary:
+        options = RunOptions.model_validate_json(row["options_json"])
+        return RunSummary(
+            run_id=row["run_id"],
+            question=row["question"],
+            status=row["status"],
+            mode=row["mode"],
+            depth=options.depth,
+            progress=row["progress"],
+            created_at=_parse(row["created_at"]),
+            completed_at=_parse(row["completed_at"]) if row["completed_at"] else None,
+            error=row["error"],
+            tokens_total=row["tokens_total"],
+            source_count=row["source_count"],
+            confidence=row["confidence"],
+        )
+
+
+def _now() -> str:
+    from datetime import datetime, timezone
+    return datetime.now(tz=timezone.utc).isoformat()
+
+
+def _parse(value: str):
+    from datetime import datetime
+    return datetime.fromisoformat(value)

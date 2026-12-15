@@ -1,0 +1,97 @@
+/** Tiny API client. Same-origin by default; VITE_API_BASE overrides for remote use. */
+
+const BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '')
+
+const KEY_STORAGE = 'nexus.apiKey'
+
+export function getApiKey() {
+  try {
+    return localStorage.getItem(KEY_STORAGE) || import.meta.env.VITE_API_KEY || ''
+  } catch {
+    return ''
+  }
+}
+
+export function setApiKey(value) {
+  try {
+    if (value) localStorage.setItem(KEY_STORAGE, value)
+    else localStorage.removeItem(KEY_STORAGE)
+  } catch {
+    /* storage unavailable — ignore */
+  }
+}
+
+export class ApiError extends Error {
+  constructor(message, status) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+  }
+}
+
+async function request(path, { method = 'GET', body, signal } = {}) {
+  const headers = { Accept: 'application/json' }
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const key = getApiKey()
+  if (key) headers.Authorization = `Bearer ${key}`
+
+  const response = await fetch(`${BASE}${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal,
+  })
+
+  if (!response.ok) {
+    let detail = response.statusText
+    try {
+      const payload = await response.json()
+      detail = typeof payload.detail === 'string' ? payload.detail : JSON.stringify(payload.detail ?? payload)
+    } catch {
+      /* non-JSON error body */
+    }
+    throw new ApiError(detail || `Request failed (${response.status})`, response.status)
+  }
+
+  if (response.status === 204) return null
+  const type = response.headers.get('content-type') || ''
+  return type.includes('application/json') ? response.json() : response.text()
+}
+
+export const api = {
+  config: () => request('/api/config'),
+  health: () => request('/api/health'),
+  createRun: (payload) => request('/api/runs', { method: 'POST', body: payload }),
+  getRun: (id) => request(`/api/runs/${encodeURIComponent(id)}`),
+  listRuns: (limit = 24) => request(`/api/runs?limit=${limit}`),
+  cancelRun: (id) => request(`/api/runs/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
+  deleteRun: (id) => request(`/api/runs/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  events: (id, after = 0) =>
+    request(`/api/runs/${encodeURIComponent(id)}/events.json?after=${after}`),
+}
+
+export function exportUrl(id, format) {
+  const key = getApiKey()
+  const suffix = key ? `&api_key=${encodeURIComponent(key)}` : ''
+  return `${BASE}/api/runs/${encodeURIComponent(id)}/export?format=${format}${suffix}`
+}
+
+export async function downloadExport(id, format) {
+  const response = await fetch(exportUrl(id, format))
+  if (!response.ok) throw new ApiError(`Export failed (${response.status})`, response.status)
+  const blob = await response.blob()
+  const disposition = response.headers.get('content-disposition') || ''
+  const match = /filename="?([^"]+)"?/.exec(disposition)
+  const name = match ? match[1] : `nexus-${id.slice(0, 8)}.${format}`
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = name
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  return name
+}
+
+export { BASE as API_BASE }
