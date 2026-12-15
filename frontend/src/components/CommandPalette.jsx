@@ -5,7 +5,10 @@ import { Icon } from './ui.jsx'
 
 const BASE_COMMANDS = [
   { id: 'new', label: 'New research', hint: 'Clear the stage', icon: 'spark', kind: 'action' },
+  { id: 'board', label: 'Runs board', hint: 'Live workstreams', icon: 'grid', kind: 'nav' },
   { id: 'history', label: 'Run history', hint: 'All runs', icon: 'history', kind: 'nav' },
+  { id: 'settings', label: 'Providers & settings', hint: 'Test endpoints', icon: 'gear', kind: 'nav' },
+  { id: 'access', label: 'MCP & CLI access', hint: 'Agent integrations', icon: 'terminal', kind: 'nav' },
   { id: 'theme', label: 'Toggle appearance', hint: 'Dark / light', icon: 'sun', kind: 'action' },
 ]
 
@@ -29,7 +32,15 @@ export default function CommandPalette() {
   const inputRef = useRef(null)
 
   const commands = useMemo(() => {
-    const list = [...BASE_COMMANDS]
+    const list = BASE_COMMANDS.map((command) => {
+      if (command.id === 'new') return { ...command, run: () => { actions.clearRun(); navigate('/') } }
+      if (command.id === 'board') return { ...command, run: () => navigate('/board') }
+      if (command.id === 'history') return { ...command, run: () => { navigate('/history'); actions.loadHistory() } }
+      if (command.id === 'settings') return { ...command, run: () => navigate('/settings') }
+      if (command.id === 'access') return { ...command, run: () => navigate('/access') }
+      if (command.id === 'theme') return { ...command, run: () => actions.toggleTheme() }
+      return command
+    })
     if (runId) {
       list.push(
         ...TAB_COMMANDS.map((command) => ({

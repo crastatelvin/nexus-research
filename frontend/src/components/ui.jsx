@@ -85,6 +85,9 @@ const PATHS = {
   user: 'M19 21v-1a7 7 0 0 0-14 0v1M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z',
   grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   share: 'M12 15V3m0 0L8 7m4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7',
+  menu: 'M4 7h16M4 12h16M4 17h16',
+  terminal: 'm5 8 4 4-4 4M12 19h7',
+  eyeoff: 'M3 3l18 18M10.6 5.2A9.8 9.8 0 0 1 12 5c5 0 8.5 4.5 10 7a13.6 13.6 0 0 1-2.3 2.9M6.6 6.9A13.4 13.4 0 0 0 2 12c1.5 2.5 5 7 10 7 1.5 0 2.9-.4 4.1-1M9.9 9.9a3 3 0 0 0 4.2 4.2',
 }
 
 export function Icon({ name, size = 16, className = '' }) {

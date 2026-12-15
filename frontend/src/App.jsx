@@ -1,8 +1,9 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useStore } from './lib/store.js'
 import { useRoute } from './lib/router.js'
 import Ambient from './components/Ambient.jsx'
 import TopBar from './components/TopBar.jsx'
+import Sidebar from './components/Sidebar.jsx'
 import CommandPalette from './components/CommandPalette.jsx'
 import LandingPage from './pages/LandingPage.jsx'
 import RunPage from './pages/RunPage.jsx'
@@ -12,6 +13,7 @@ import LoginPage from './pages/LoginPage.jsx'
 import BoardPage from './pages/BoardPage.jsx'
 import ComparePage from './pages/ComparePage.jsx'
 import SharedPage from './pages/SharedPage.jsx'
+import AccessPage from './pages/AccessPage.jsx'
 
 export default function App() {
   const route = useRoute()
@@ -20,6 +22,7 @@ export default function App() {
   const booted = useStore((s) => s.booted)
   const actions = useStore((s) => s.actions)
   const paletteOpen = useStore((s) => s.paletteOpen)
+  const [navOpen, setNavOpen] = useState(false)
   const toast = useStore((s) => s.toast)
 
   useEffect(() => {
@@ -49,11 +52,13 @@ export default function App() {
   }, [actions, paletteOpen])
 
   return (
-    <>
+    <div className="app-shell">
       <Ambient />
-      <TopBar />
+      <Sidebar routeName={route.name} mobileOpen={navOpen} onClose={() => setNavOpen(false)} />
+      <div className="shell-main">
+      <TopBar onMenu={() => setNavOpen((v) => !v)} />
 
-      <main className="app-main">
+      <main className="app-main" key={route.name}>
         {booted && authMode === 'users' && !user && route.name !== 'login' && route.name !== 'shared' ? (
           <LoginPage />
         ) : route.name === 'login' && authMode === 'users' && !user ? (
@@ -65,7 +70,9 @@ export default function App() {
         {route.name === 'board' ? <BoardPage /> : null}
         {route.name === 'compare' ? <ComparePage key={`${route.id}-${route.other}`} id={route.id} other={route.other} /> : null}
         {route.name === 'shared' ? <SharedPage key={route.id} token={route.id} /> : null}
+        {route.name === 'access' ? <AccessPage /> : null}
       </main>
+      </div>
 
       <CommandPalette />
 
@@ -74,6 +81,6 @@ export default function App() {
           <div className="toast glass glass-strong" key={toast.id}>{toast.message}</div>
         </div>
       ) : null}
-    </>
+    </div>
   )
 }

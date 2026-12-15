@@ -83,18 +83,18 @@
       purge removes it, normal runs unaffected
 
 ## Phase 5.5 — Sidebar navigation + premium fluid UI/UX
-- [ ] App sidebar (desktop): brand, New research, Runs board, History,
+- [x] App sidebar (desktop): brand, New research, Runs board, History,
       Settings (Providers), MCP & CLI (Access), collapse-to-icons toggle
       (persisted), active-route pill with spring slide, user/login + theme
       at foot; slim topbar retained inside main for status/actions
-- [ ] Mobile: hamburger → glass drawer sidebar; <=660px keeps dot-chip fix
-- [ ] Page transitions: keyed route fade/rise; micro-interactions
+- [x] Mobile: hamburger → glass drawer sidebar; <=660px keeps dot-chip fix
+- [x] Page transitions: keyed route fade/rise; micro-interactions
       (button press scale, card sheen already, skeleton shimmer, toast spring,
        stage-complete check pop, swarm avatar pulse already)
-- [ ] Command palette: add Board/Settings/Access/New entries
-- [ ] Icon audit: consistent stroke set, new icons (sidebar, key, terminal,
+- [x] Command palette: add Board/Settings/Access/New entries
+- [x] Icon audit: consistent stroke set, new icons (sidebar, key, terminal,
       shield/eye-off, map-pin style where needed), no emoji in UI chrome
-- [ ] App tests: sidebar renders nav + active state; access page renders
+- [x] App tests: sidebar renders nav + active state; access page renders
       MCP snippet; palette opens board
 
 ## Phase 5.6 — Real download formats everywhere

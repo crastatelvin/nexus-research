@@ -9,7 +9,7 @@ const CONNECTION_LABEL = {
   offline: 'Offline',
 }
 
-export default function TopBar() {
+export default function TopBar({ onMenu }) {
   const connection = useStore((s) => s.connection)
   const runId = useStore((s) => s.runId)
   const theme = useStore((s) => s.theme)
@@ -33,6 +33,12 @@ export default function TopBar() {
           <span className="brand-sub">Research Intelligence</span>
         </span>
       </a>
+
+      {onMenu ? (
+        <button type="button" className="icon-btn only-mobile" onClick={onMenu} aria-label="Open navigation">
+          <Icon name="menu" />
+        </button>
+      ) : null}
 
       <span className="topbar-spacer" />
 
