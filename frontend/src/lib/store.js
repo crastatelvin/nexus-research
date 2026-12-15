@@ -6,7 +6,7 @@
  * and stop on the terminal event. Every failure is visible in `connection`.
  */
 import { useMemo, useSyncExternalStore } from 'react'
-import { api, downloadExport } from './api.js'
+import { api, downloadExport, setSessionToken } from './api.js'
 import { aggregate, isTerminal, mergeEvent } from './derive.js'
 import { openEventStream } from './sse.js'
 import { navigate } from './router.js'
@@ -105,6 +105,7 @@ export function createStore({ client = api, stream = openEventStream, nav = navi
     set({ authBusy: true, error: null })
     try {
       const data = await client.login(email, password)
+      if (data.token) setSessionToken(data.token)
       set({ user: data.user || null, authMode: data.auth_mode || 'users', registrationOpen: data.registration_open ?? null, authBusy: false })
       loadConfig()
       loadHistory()
@@ -119,6 +120,7 @@ export function createStore({ client = api, stream = openEventStream, nav = navi
     set({ authBusy: true, error: null })
     try {
       const data = await client.register(email, password, displayName)
+      if (data.token) setSessionToken(data.token)
       set({ user: data.user || null, authMode: data.auth_mode || 'users', registrationOpen: data.registration_open ?? null, authBusy: false })
       loadConfig()
       loadHistory()
@@ -131,6 +133,7 @@ export function createStore({ client = api, stream = openEventStream, nav = navi
 
   async function logout() {
     try { await client.logout?.() } catch { /* session may already be gone */ }
+    setSessionToken(null)
     stopStream()
     set({ user: null, run: null, runId: null, events: [], history: [], connection: 'idle', tab: 'overview', error: null })
     nav('/')

@@ -324,7 +324,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not user:
             raise HTTPException(status_code=401, detail="Login required.")
         request.state.user = user
-        if cookie_token and request.method not in ("GET", "HEAD", "OPTIONS"):
+        if cookie_token and not bearer and request.method not in ("GET", "HEAD", "OPTIONS"):
             header = request.headers.get(CSRF_HEADER, "")
             cookie = request.cookies.get(CSRF_COOKIE, "")
             if not header or not cookie or not secrets.compare_digest(header, cookie):
@@ -398,7 +398,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ip=ip, user_agent=request.headers.get("user-agent", ""),
         )
         response = JSONResponse({"user": _public_user(user), "auth_mode": settings.auth_mode,
-                                 "registration_open": settings.allow_registration})
+                                 "registration_open": settings.allow_registration,
+                                 # Bearer token for split-domain deployments (frontend on
+                                 # Vercel/Pages, API elsewhere) where cookies can't cross.
+                                 "token": token})
         secure = _is_secure(request)
         response.set_cookie(SESSION_COOKIE, token, max_age=SESSION_TTL_SECONDS,
                             path="/", httponly=True, samesite="lax", secure=secure)

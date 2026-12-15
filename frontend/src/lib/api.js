@@ -12,6 +12,19 @@ export function getApiKey() {
   }
 }
 
+const SESSION_STORAGE = 'nexus.sessionToken'
+
+export function getSessionToken() {
+  try { return localStorage.getItem(SESSION_STORAGE) || '' } catch { return '' }
+}
+
+export function setSessionToken(value) {
+  try {
+    if (value) localStorage.setItem(SESSION_STORAGE, value)
+    else localStorage.removeItem(SESSION_STORAGE)
+  } catch { /* storage unavailable */ }
+}
+
 export function setApiKey(value) {
   try {
     if (value) localStorage.setItem(KEY_STORAGE, value)
@@ -41,8 +54,10 @@ function csrfToken() {
 async function request(path, { method = 'GET', body, signal } = {}) {
   const headers = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const sessionToken = getSessionToken()
   const key = getApiKey()
-  if (key) headers.Authorization = `Bearer ${key}`
+  if (sessionToken) headers.Authorization = `Bearer ${sessionToken}`
+  else if (key) headers.Authorization = `Bearer ${key}`
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase())) {
     const csrf = csrfToken()
     if (csrf) headers['X-CSRF-Token'] = csrf

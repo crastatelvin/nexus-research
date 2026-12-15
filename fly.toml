@@ -1,0 +1,43 @@
+# Fly.io backend (split deployment: static frontend elsewhere, API here).
+# Deploy: fly launch --copy-config  (or flyctl deploy) after `fly tokens create deploy`
+# Secrets (optional global provider):  fly secrets set NEXUS_PROVIDERS='[...]'
+# Note: with BYOK, the server needs NO global key — every user brings their own.
+app = "nexus-research"
+primary_region = "sin"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NEXUS_DB_PATH = "/data/nexus.sqlite"
+  NEXUS_AUTH_MODE = "users"
+  NEXUS_ALLOW_REGISTRATION = "true"
+  NEXUS_LOCAL_MODEL_SCAN = "false"
+  NEXUS_MAX_CONCURRENT_RUNS = "2"
+  CORS_ORIGINS = "*"
+
+[mounts]
+  source = "nexus_data"
+  destination = "/data"
+
+[[services]]
+  internal_port = 8000
+  processes = ["app"]
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[services.vm]]
+    cpu_kind = "shared"
+    cpus = 1
+    memory = "512mb"
+
+  [services.checks]
+    [services.checks.health]
+      type = "http"
+      method = "GET"
+      path = "/api/health"
+      interval = "30s"
+      timeout = "10s"
+      grace_period = "30s"

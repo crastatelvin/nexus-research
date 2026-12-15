@@ -1,11 +1,14 @@
 /** Server-Sent Events over fetch, so we can send Last-Event-ID and read with a stream reader. */
 
+import { getSessionToken } from './api.js'
+
 const BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '')
 
 export async function openEventStream(runId, { after = 0, signal, onEvent, onOpen } = {}) {
   const response = await fetch(`${BASE}/api/runs/${encodeURIComponent(runId)}/events`, {
     headers: {
       Accept: 'text/event-stream',
+      ...(getSessionToken() ? { Authorization: `Bearer ${getSessionToken()}` } : {}),
       ...(after > 0 ? { 'Last-Event-ID': String(after) } : {}),
     },
     signal,

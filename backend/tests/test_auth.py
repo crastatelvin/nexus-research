@@ -112,6 +112,25 @@ def test_change_password_flow(tmp_path):
             "email": "pw@example.com", "password": "a brand new passphrase"}).status_code == 200
 
 
+def test_bearer_token_auth_without_cookie(auth_client):
+    user = _register(auth_client, "split@example.com")
+    token_resp = auth_client.post("/api/auth/login", json={
+        "email": "split@example.com", "password": "correct horse battery"})
+    token = token_resp.json()["token"]
+    assert token
+
+    anon = TestClient(auth_client.app)
+    # Bearer session token works with no cookie and no CSRF header…
+    assert anon.get("/api/runs", headers={"Authorization": f"Bearer {token}"}).status_code == 200
+    # …including mutations (BYOK create), which cookie-auth would CSRF-block.
+    created = anon.post("/api/user-providers", headers={"Authorization": f"Bearer {token}"}, json={
+        "name": "split-byok", "kind": "openai", "base_url": "https://router.example.com/v1",
+        "api_key": "sk-split-secret", "model": "m"})
+    assert created.status_code == 201, created.text
+    assert created.json()["user_id"] if "user_id" in created.json() else created.json()["name"] == "split-byok"
+    assert anon.get("/api/runs").status_code == 401  # no token → still locked
+
+
 def test_off_mode_needs_no_login(tmp_path):
     settings = Settings(db_path=tmp_path / "off.sqlite", providers=[], api_key="",
                         auth_mode="off",
