@@ -30,14 +30,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response, StreamingResponse
 
 from .auth import (
+    decrypt_secret,
     CSRF_COOKIE,
     CSRF_HEADER,
     SESSION_COOKIE,
     SESSION_TTL_SECONDS,
+    encrypt_secret,
     hash_password,
     hash_token,
     new_csrf_token,
     new_session_token,
+    resolve_secret_key,
     verify_password,
 )
 from .config import Settings
@@ -48,8 +51,9 @@ from .export import to_bibtex, to_bundle, to_csv, to_html, to_json, to_markdown,
 from .llm import LLMRouter, discover_local_providers
 from .models import AgentEvent, ResearchRequest, ResearchResult, RunOptions, StartResponse
 from pydantic import BaseModel, Field
-from .net import HttpClient
+from .net import HttpClient, NetworkGuard
 from .orchestrator import Orchestrator
+from .providers import normalize_kind as _normalize_kind
 from .search import SearchAggregator
 
 logger = logging.getLogger("nexus.api")
@@ -90,6 +94,16 @@ class ImportBundleRequest(BaseModel):
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(min_length=1, max_length=256)
     new_password: str = Field(min_length=8, max_length=256)
+
+
+class UserProviderRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    kind: str = "openai"
+    base_url: str = Field(min_length=8, max_length=300)
+    api_key: str = Field(default="", max_length=512)
+    model: str = Field(min_length=1, max_length=160)
+    models: dict[str, str] = Field(default_factory=dict)
+    priority: int = 10
 
 
 class LoginRequest(BaseModel):
@@ -330,6 +344,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if scope is not None and run.user_id != scope:
             raise HTTPException(status_code=404, detail="Run not found.")
 
+    def _owner_id(request: Request) -> str:
+        """BYOK bucket: account id in users mode, shared constants otherwise."""
+        if settings.auth_mode == "users":
+            user = getattr(request.state, "user", None) or {}
+            return user.get("id") or "local"
+        return "local"
+
+    async def _llm_available_for(request: Request) -> bool:
+        if app.state.llm.available:
+            return True
+        return await app.state.llm.user_provider_count(_owner_id(request)) > 0
+
+    def _public_user_provider(row: dict) -> dict:
+        enc = row.get("api_key_enc") or ""
+        return {
+            "id": row["id"], "name": row["name"], "kind": row.get("kind") or "openai",
+            "base_url": row["base_url"], "model": row.get("model") or "",
+            "models": {}, "priority": row.get("priority", 10),
+            "has_key": bool(enc), "key_hint": "••••" + (row.get("api_key_hint") or ""),
+            "created_at": row.get("created_at"),
+        }
+
     def rate_limit(request: Request) -> None:
         client = request.client.host if request.client else "unknown"
         if not app.state.limiter.allow(client):
@@ -551,6 +587,93 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "checked": checks,
         }
 
+    @api.get("/user-providers")
+    async def list_user_providers(request: Request):
+        rows = await app.state.store.list_user_providers(_owner_id(request))
+        secret = resolve_secret_key(settings)
+        out = []
+        for row in rows:
+            item = _public_user_provider(row)
+            try:
+                plain = decrypt_secret(row["api_key_enc"], secret) if row.get("api_key_enc") else ""
+            except Exception:  # noqa: BLE001
+                plain = ""
+            item["key_hint"] = ("••••" + plain[-4:]) if len(plain) >= 4 else ("••••" if plain else "no key")
+            try:
+                item["models"] = json.loads(row.get("models_json") or "{}")
+            except ValueError:
+                item["models"] = {}
+            out.append(item)
+        return {"providers": out}
+
+    @api.post("/user-providers", status_code=201)
+    async def create_user_provider(payload: UserProviderRequest, request: Request):
+        from urllib.parse import urlsplit as _urlsplit
+        base = payload.base_url.strip().rstrip("/")
+        parts = _urlsplit(base)
+        if parts.scheme not in ("http", "https") or not parts.hostname:
+            raise HTTPException(status_code=422, detail="base_url must be an http(s) URL.")
+        host = (parts.hostname or "").lower()
+        guard = NetworkGuard(settings.allow_private_networks)
+        if not host.endswith(".onion") and not await guard.is_public(host):
+            raise HTTPException(
+                status_code=400,
+                detail="base_url host is not public. (Loopback/private endpoints are "
+                       "only allowed when the server allows private networks.)",
+            )
+        owner = _owner_id(request)
+        secret = resolve_secret_key(settings)
+        encrypted = encrypt_secret(payload.api_key.strip(), secret) if payload.api_key.strip() else ""
+        row = await app.state.store.create_user_provider(
+            provider_id=str(uuid4()), user_id=owner, name=payload.name.strip(),
+            kind=_normalize_kind(payload.kind), base_url=base, api_key_enc=encrypted,
+            model=payload.model.strip(), models=payload.models or {},
+            priority=int(payload.priority or 10),
+        )
+        app.state.llm.invalidate_user(owner)
+        item = _public_user_provider(row)
+        item["key_hint"] = "••••" + payload.api_key.strip()[-4:] if len(payload.api_key.strip()) >= 4 else "••••"
+        item["models"] = payload.models or {}
+        return item
+
+    @api.delete("/user-providers/{provider_id}")
+    async def delete_user_provider(provider_id: str, request: Request):
+        owner = _owner_id(request)
+        deleted = await app.state.store.delete_user_provider(provider_id, owner)
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Provider not found.")
+        app.state.llm.invalidate_user(owner)
+        return {"deleted": True}
+
+    @api.post("/user-providers/{provider_id}/test")
+    async def test_user_provider(provider_id: str, request: Request):
+        from .config import ProviderConfig as _PC
+        from .llm import LLMRouter as _Router
+        from .llm import ProviderState as _PS
+        owner = _owner_id(request)
+        row = await app.state.store.get_user_provider(provider_id, owner)
+        if row is None:
+            raise HTTPException(status_code=404, detail="Provider not found.")
+        secret = resolve_secret_key(settings)
+        try:
+            key = decrypt_secret(row["api_key_enc"], secret) if row.get("api_key_enc") else ""
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(status_code=400, detail=f"Stored key undecryptable: {exc}") from exc
+        try:
+            models = json.loads(row.get("models_json") or "{}")
+        except ValueError:
+            models = {}
+        cfg = _PC(name=row["name"], base_url=row["base_url"], api_key=key,
+                  kind=row.get("kind") or "openai", model=row.get("model") or "",
+                  models={str(k): str(v) for k, v in (models or {}).items()}, timeout=120.0)
+        router = _Router(settings, app.state.http._client, None, app.state.store)  # type: ignore[arg-type]
+        import asyncio as _asyncio
+        router._states = [_PS(config=cfg, client=app.state.http._client,  # type: ignore[arg-type]
+                              semaphore=_asyncio.Semaphore(1))]
+        result = await router.test_provider(row["name"])
+        result["provider_id"] = provider_id
+        return result
+
     @api.post("/providers/{name}/test")
     async def test_provider(name: str):
         result = await app.state.llm.test_provider(name)
@@ -571,14 +694,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                                   mode=payload.mode, tiers=payload.tiers, engines=payload.engines,
                                   incognito=payload.incognito)
             options = req.resolved_options()
-            mode = _resolve_mode(options, app.state.llm.available)
+            mode = _resolve_mode(options, await _llm_available_for(request))
             run_id = str(uuid4())
             await app.state.store.create_run(
                 run_id=run_id, question=question, options=options, mode=mode,
                 user_id=_visible_user_id(request), project=payload.project,
                 incognito=bool(payload.incognito or options.incognito),
             )
-            started = app.state.orchestrator.spawn(run_id, question, options, mode)
+            started = app.state.orchestrator.spawn(run_id, question, options, mode, user_id=_owner_id(request))
             created.append(StartResponse(run_id=run_id, status=started))
         if not created:
             raise HTTPException(status_code=422, detail="No valid questions supplied.")
@@ -618,7 +741,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             run_id=run_id, question=payload.question, options=options, mode=mode,
             user_id=owner, incognito=bool(options.incognito),
         )
-        started = app.state.orchestrator.spawn(run_id, payload.question, options, mode)
+        started = app.state.orchestrator.spawn(run_id, payload.question, options, mode, user_id=_owner_id(request))
         return StartResponse(run_id=run_id, status=started)
 
     @api.get("/runs")
@@ -677,14 +800,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         _check_run_access(request, parent)
         options = parent.options.model_copy(deep=True)
         options.mode = parent.mode  # type: ignore[assignment]
-        mode = _resolve_mode(options, app.state.llm.available) if parent.mode == "auto" else parent.mode
+        mode = (_resolve_mode(options, await _llm_available_for(request)) if parent.mode == "auto" else parent.mode)
         new_id = str(uuid4())
         await app.state.store.create_run(
             run_id=new_id, question=payload.question.strip(), options=options, mode=mode,
             user_id=_visible_user_id(request), project=parent.project,
             parent_run_id=run_id, incognito=bool(parent.incognito),
         )
-        started = app.state.orchestrator.spawn(new_id, payload.question.strip(), options, mode)
+        started = app.state.orchestrator.spawn(new_id, payload.question.strip(), options, mode, user_id=_owner_id(request))
         return StartResponse(run_id=new_id, status=started)
 
     @api.get("/projects")

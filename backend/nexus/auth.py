@@ -53,3 +53,50 @@ def hash_token(token: str) -> str:
 
 def new_csrf_token() -> str:
     return secrets.token_urlsafe(24)
+
+
+# -- secret encryption for BYOK provider keys ------------------------------- #
+def _fernet(secret: str):
+    from cryptography.fernet import Fernet
+    try:
+        return Fernet(secret.encode())
+    except Exception:  # noqa: BLE001 - any passphrase becomes a stable 32-byte key
+        import base64 as _b64
+        return Fernet(_b64.urlsafe_b64encode(hashlib.sha256(secret.encode()).digest()))
+
+
+def resolve_secret_key(settings) -> str:
+    """Env NEXUS_SECRET_KEY wins; otherwise a generated key file next to the DB."""
+    env_key = getattr(settings, "secret_key", "") or ""
+    if env_key:
+        return env_key
+    from pathlib import Path
+    key_path = Path(settings.db_path).parent / "secret.key"
+    try:
+        if key_path.exists():
+            value = key_path.read_text().strip()
+            if value:
+                return value
+    except Exception:  # noqa: BLE001
+        pass
+    from cryptography.fernet import Fernet
+    value = Fernet.generate_key().decode()
+    try:
+        key_path.parent.mkdir(parents=True, exist_ok=True)
+        key_path.write_text(value)
+        key_path.chmod(0o600)
+    except Exception:  # noqa: BLE001 - ephemeral fallback still works this process
+        pass
+    return value
+
+
+def encrypt_secret(plain: str, secret: str) -> str:
+    return _fernet(secret).encrypt(plain.encode()).decode()
+
+
+def decrypt_secret(token: str, secret: str) -> str:
+    from cryptography.fernet import InvalidToken
+    try:
+        return _fernet(secret).decrypt(token.encode()).decode()
+    except InvalidToken as exc:
+        raise ValueError("stored secret cannot be decrypted (secret key changed?)") from exc

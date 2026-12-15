@@ -257,6 +257,7 @@ class Settings:
     api_key: str = ""
     auth_mode: str = ""  # "" derives: shared if api_key set else users; or off|shared|users
     allow_registration: bool = True
+    secret_key: str = ""  # BYOK encryption; defaults to generated .nexus/secret.key
     log_level: str = "INFO"
     request_id_header: str = "X-Request-ID"
 
@@ -332,6 +333,7 @@ class Settings:
             api_key=_str("NEXUS_API_KEY"),
             auth_mode=(_str("NEXUS_AUTH_MODE").lower() or ("shared" if _str("NEXUS_API_KEY") else "users")),
             allow_registration=_bool("NEXUS_ALLOW_REGISTRATION", True),
+            secret_key=_str("NEXUS_SECRET_KEY"),
             log_level=_str("NEXUS_LOG_LEVEL", "INFO").upper(),
             rate_limit_per_minute=_int("NEXUS_RATE_LIMIT", 120),
             max_body_bytes=_int("NEXUS_MAX_BODY_BYTES", 2 * 1024 * 1024),

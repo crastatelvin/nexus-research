@@ -2615,3 +2615,9 @@ button:active, .btn:active { transform: scale(0.97); }
 }
 @keyframes ghost-pulse { 0%,100% { opacity: 0.55; } 50% { opacity: 1; border-color: color-mix(in oklab, var(--accent) 45%, transparent); color: var(--accent); } }
 .agent-seg button { display: inline-flex; align-items: center; gap: 5px; }
+.byok-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.byok-grid .mode-select { width: 100%; }
+.byok-actions { display: flex; gap: 8px; }
+.byok-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.byok-grid .mode-select { width: 100%; }
+.byok-actions { display: flex; gap: 8px; }

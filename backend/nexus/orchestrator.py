@@ -65,7 +65,7 @@ class Orchestrator:
         self.demo = demo
         self.active: dict[str, ResearchContext] = {}
         self._tasks: dict[str, asyncio.Task] = {}
-        self._pending: list[tuple[str, str, RunOptions, str]] = []
+        self._pending: list[tuple] = []
 
     # -- lifecycle --------------------------------------------------------- #
     @property
@@ -73,17 +73,18 @@ class Orchestrator:
         return len(self._pending)
 
     def spawn(self, run_id: str, question: str, options: RunOptions,
-              mode: str) -> str:
+              mode: str, user_id: str | None = None) -> str:
         """Start now if a slot is free, else queue (FIFO). Returns 'running'|'queued'."""
         if len(self._tasks) >= max(1, self.settings.max_concurrent_runs):
-            self._pending.append((run_id, question, options, mode))
+            self._pending.append((run_id, question, options, mode, user_id))
             return "queued"
-        self._start(run_id, question, options, mode)
+        self._start(run_id, question, options, mode, user_id)
         return "running"
 
-    def _start(self, run_id: str, question: str, options: RunOptions, mode: str) -> None:
+    def _start(self, run_id: str, question: str, options: RunOptions, mode: str,
+               user_id: str | None = None) -> None:
         task = asyncio.create_task(
-            self._run(run_id, question, options, mode), name=f"nexus-run-{run_id}"
+            self._run(run_id, question, options, mode, user_id), name=f"nexus-run-{run_id}"
         )
         self._tasks[run_id] = task
         task.add_done_callback(lambda _task: self._on_done(run_id))
@@ -111,7 +112,8 @@ class Orchestrator:
             envelope = await self.store.get_run(summary.run_id)
             if envelope is None:
                 continue
-            self.spawn(envelope.run_id, envelope.question, envelope.options, envelope.mode)
+            self.spawn(envelope.run_id, envelope.question, envelope.options, envelope.mode,
+                       user_id=envelope.user_id)
             resumed += 1
         return resumed
 
@@ -134,12 +136,16 @@ class Orchestrator:
             await asyncio.gather(*self._tasks.values(), return_exceptions=True)
 
     # -- pipeline ---------------------------------------------------------- #
-    async def _run(self, run_id: str, question: str, options: RunOptions, mode: str) -> None:
+    async def _run(self, run_id: str, question: str, options: RunOptions, mode: str,
+                   user_id: str | None = None) -> None:
+        from .llm import CURRENT_USER
+        CURRENT_USER.set(user_id)
         profile = self.settings.profile(options.depth)
         context = ResearchContext(
             run_id=run_id, question=question, options=options, mode=mode,
             profile=profile, settings=self.settings, llm=self.llm, http=self.http,
             search=self.search, store=self.store, bus=self.bus, demo=self.demo,
+            user_id=user_id,
             deadline=time.monotonic() + profile.deadline_seconds,
             metrics=Metrics(),
         )

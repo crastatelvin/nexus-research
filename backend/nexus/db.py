@@ -99,6 +99,23 @@ CREATE INDEX IF NOT EXISTS idx_cache_expiry ON cache(expires_at);
 CREATE INDEX IF NOT EXISTS idx_runs_user ON runs(user_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 
+CREATE TABLE IF NOT EXISTS user_providers (
+    id          TEXT PRIMARY KEY,
+    user_id     TEXT NOT NULL,
+    name        TEXT NOT NULL,
+    kind        TEXT NOT NULL DEFAULT 'openai',
+    base_url    TEXT NOT NULL,
+    api_key_enc TEXT NOT NULL DEFAULT '',
+    model       TEXT NOT NULL DEFAULT '',
+    models_json TEXT NOT NULL DEFAULT '{}',
+    priority    INTEGER NOT NULL DEFAULT 10,
+    enabled     INTEGER NOT NULL DEFAULT 1,
+    created_at  TEXT NOT NULL,
+    updated_at  TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_providers_user ON user_providers(user_id);
+
 CREATE TABLE IF NOT EXISTS shares (
     token_hash TEXT PRIMARY KEY,
     run_id     TEXT NOT NULL REFERENCES runs(run_id) ON DELETE CASCADE,
@@ -479,6 +496,55 @@ class Store:
         def _op():
             with self._conn() as conn:
                 cur = conn.execute("DELETE FROM shares WHERE token_hash=?", (token_hash,))
+                return cur.rowcount > 0
+        return await asyncio.to_thread(_op)
+
+    # -- BYOK user providers ----------------------------------------------- #
+    async def create_user_provider(self, *, provider_id: str, user_id: str, name: str,
+                                   kind: str, base_url: str, api_key_enc: str,
+                                   model: str, models: dict | None = None,
+                                   priority: int = 10) -> dict:
+        now = _now()
+        def _op():
+            with self._conn() as conn:
+                conn.execute(
+                    "INSERT INTO user_providers (id, user_id, name, kind, base_url, api_key_enc,"
+                    " model, models_json, priority, enabled, created_at, updated_at)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)",
+                    (provider_id, user_id, name, kind, base_url, api_key_enc, model,
+                     json.dumps(models or {}), priority, now, now),
+                )
+                row = conn.execute("SELECT * FROM user_providers WHERE id=?", (provider_id,)).fetchone()
+                return dict(row)
+        return await asyncio.to_thread(_op)
+
+    async def list_user_providers(self, user_id: str) -> list[dict]:
+        def _op():
+            with self._conn() as conn:
+                rows = conn.execute(
+                    "SELECT * FROM user_providers WHERE user_id=? ORDER BY priority, created_at",
+                    (user_id,),
+                ).fetchall()
+                return [dict(r) for r in rows]
+        return await asyncio.to_thread(_op)
+
+    async def get_user_provider(self, provider_id: str, user_id: str) -> dict | None:
+        def _op():
+            with self._conn() as conn:
+                row = conn.execute(
+                    "SELECT * FROM user_providers WHERE id=? AND user_id=?",
+                    (provider_id, user_id),
+                ).fetchone()
+                return dict(row) if row else None
+        return await asyncio.to_thread(_op)
+
+    async def delete_user_provider(self, provider_id: str, user_id: str) -> bool:
+        def _op():
+            with self._conn() as conn:
+                cur = conn.execute(
+                    "DELETE FROM user_providers WHERE id=? AND user_id=?",
+                    (provider_id, user_id),
+                )
                 return cur.rowcount > 0
         return await asyncio.to_thread(_op)
 

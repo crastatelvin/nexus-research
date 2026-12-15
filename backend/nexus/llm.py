@@ -16,6 +16,7 @@ Reliability is layered:
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import hashlib
 import json
 import logging
@@ -45,6 +46,12 @@ from .providers import (
 logger = logging.getLogger("nexus.llm")
 
 SchemaT = TypeVar("SchemaT", bound=BaseModel)
+
+# Set by the orchestrator for the duration of a run; generate_json() picks the
+# caller's BYOK providers up from here (asyncio tasks copy the context).
+CURRENT_USER: contextvars.ContextVar[str | None] = contextvars.ContextVar(
+    "nexus_current_user", default=None,
+)
 
 
 class _ProbeModel(BaseModel):
@@ -295,6 +302,9 @@ class LLMRouter:
         self.bus = bus
         self.store = store
         self.ledger = TokenLedger()
+        self._client = client
+        self._user_cache: dict[str, tuple[str, list[ProviderState]]] = {}
+        self._secret: str | None = None
         self._states = [
             ProviderState(
                 config=cfg,
@@ -421,6 +431,61 @@ class LLMRouter:
             for state in self._states
         ]
 
+    # -- per-user (BYOK) provider states ------------------------------------ #
+    def invalidate_user(self, user_id: str) -> None:
+        self._user_cache.pop(user_id, None)
+
+    async def user_provider_count(self, user_id: str | None) -> int:
+        if not user_id or not self.store:
+            return 0
+        try:
+            return len(await self.store.list_user_providers(user_id))
+        except Exception:  # noqa: BLE001
+            return 0
+
+    async def _states_for(self, user_id: str | None) -> list[ProviderState]:
+        if not user_id or not self.store:
+            return self._states
+        try:
+            rows = await self.store.list_user_providers(user_id)
+        except Exception:  # noqa: BLE001 - BYOK must never break global routing
+            return self._states
+        rows = [r for r in rows if r.get("enabled", 1)]
+        if not rows:
+            return self._states
+        fingerprint = "|".join(f"{r['id']}:{r.get('updated_at', '')}" for r in rows)
+        cached = self._user_cache.get(user_id)
+        if cached and cached[0] == fingerprint:
+            return cached[1]
+        from .auth import decrypt_secret, resolve_secret_key
+        if self._secret is None:
+            self._secret = resolve_secret_key(self.settings)
+        states: list[ProviderState] = []
+        for row in rows:
+            try:
+                key = decrypt_secret(row["api_key_enc"], self._secret) if row.get("api_key_enc") else ""
+            except Exception:  # noqa: BLE001 - corrupted/undecryptable row: skip it
+                continue
+            try:
+                models = json.loads(row.get("models_json") or "{}")
+            except ValueError:
+                models = {}
+            cfg = ProviderConfig(
+                name=row["name"], base_url=row["base_url"], api_key=key,
+                kind=row.get("kind") or "openai", model=row.get("model") or "",
+                models={str(k): str(v) for k, v in (models or {}).items()},
+                timeout=120.0, priority=int(row.get("priority") or 10),
+            )
+            if not cfg.configured:
+                continue
+            states.append(ProviderState(
+                config=cfg, client=self._client,
+                semaphore=asyncio.Semaphore(max(1, cfg.max_concurrency)),
+            ))
+        merged = [*states, *self._states]
+        self._user_cache[user_id] = (fingerprint, merged)
+        return merged
+
     # -- public API -------------------------------------------------------- #
     async def generate_json(
         self,
@@ -436,14 +501,15 @@ class LLMRouter:
         cache_ttl: int = 0,
         budget: int | None = None,
     ) -> SchemaT:
-        if not self._states:
+        states = await self._states_for(CURRENT_USER.get())
+        if not states:
             raise NoProviderError("No LLM provider configured.")
 
         temperature = self.settings.llm_temperature if temperature is None else temperature
         cache_key = None
         if cache_ttl > 0 and temperature <= 0.35:
             digest = hashlib.sha256(
-                f"{schema.__name__}|{model}|{temperature}|{system}|{prompt}".encode()
+                f"{schema.__name__}|{model}|{temperature}|{system}|{prompt}|{CURRENT_USER.get() or ''}".encode()
             ).hexdigest()
             cache_key = f"llm:{digest}"
             cached = await self.store.cache_get(cache_key) if self.store else None
@@ -466,7 +532,7 @@ class LLMRouter:
         messages = self._messages(schema, prompt, system)
         last_error: Exception | None = None
 
-        for state in self._states:
+        for state in states:
             if not (state.healthy and state.breaker.available()):
                 continue
             try:

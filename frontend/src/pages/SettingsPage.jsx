@@ -78,6 +78,56 @@ export default function SettingsPage() {
   const [pwCurrent, setPwCurrent] = useState('')
   const [pwNew, setPwNew] = useState('')
   const [pwBusy, setPwBusy] = useState(false)
+  const [byok, setByok] = useState([])
+  const [byokForm, setByokForm] = useState({ name: '', kind: 'openai', base_url: '', api_key: '', model: '' })
+  const [byokBusy, setByokBusy] = useState(false)
+  const [byokTesting, setByokTesting] = useState(null)
+  const [byokResults, setByokResults] = useState({})
+
+  const loadByok = useCallback(async () => {
+    try {
+      const data = await api.userProviders()
+      setByok(data.providers || [])
+    } catch { /* anonymous/misconfigured: section stays empty */ }
+  }, [])
+
+  useEffect(() => { loadByok() }, [loadByok])
+
+  async function addByok(event) {
+    event.preventDefault()
+    setByokBusy(true)
+    try {
+      await api.createUserProvider(byokForm)
+      notify('Provider key saved (encrypted)')
+      setByokForm({ name: '', kind: 'openai', base_url: '', api_key: '', model: '' })
+      await loadByok()
+    } catch (err) {
+      notify(err.message)
+    } finally {
+      setByokBusy(false)
+    }
+  }
+
+  async function removeByok(id) {
+    try {
+      await api.deleteUserProvider(id)
+      notify('Provider removed')
+      await loadByok()
+    } catch (err) { notify(err.message) }
+  }
+
+  async function testByok(id) {
+    setByokTesting(id)
+    try {
+      const result = await api.testUserProvider(id)
+      setByokResults((c) => ({ ...c, [id]: result }))
+      notify(result.ok ? 'Provider healthy' : 'Provider test failed')
+    } catch (err) {
+      setByokResults((c) => ({ ...c, [id]: { ok: false, error: err.message } }))
+    } finally {
+      setByokTesting(null)
+    }
+  }
 
   async function changePassword(event) {
     event.preventDefault()
@@ -231,6 +281,78 @@ export default function SettingsPage() {
           </form>
         </Glass>
       ) : null}
+
+      <div>
+        <h2 className="settings-h">Your keys (BYOK)</h2>
+        <p className="settings-sub" style={{ marginBottom: 12 }}>
+          Bring your own API key — encrypted at rest, never shown again, and used only for
+          <em> your</em> runs (checked before the server's shared providers). Localhost URLs
+          point at the server, not your own machine.
+        </p>
+        <div className="provider-grid">
+          {byok.map((provider) => (
+            <Glass key={provider.id} className="provider-card" sheen>
+              <div className="provider-top">
+                <span className="provider-name">{provider.name}</span>
+                <Badge tone={KIND_TONE[provider.kind] || 'muted'} plain>{provider.kind}</Badge>
+                <span className="provider-model">{provider.model}</span>
+              </div>
+              <div className="provider-meta">
+                <span className="chip-static">{provider.base_url}</span>
+                <span className="chip-static" title="Stored key hint (last 4 characters)">{provider.key_hint || 'no key'}</span>
+              </div>
+              {byokResults[provider.id] ? (
+                <div className={`test-result ${byokResults[provider.id].ok ? 'ok' : 'bad'}`} role="status">
+                  {byokResults[provider.id].ok
+                    ? <><Icon name="check" size={14} /><span>Healthy · {byokResults[provider.id].models_count ?? 0} models listed</span></>
+                    : <><Icon name="alert" size={14} /><span>{byokResults[provider.id].error || 'Test failed'}</span></>}
+                </div>
+              ) : null}
+              <div className="provider-actions byok-actions">
+                <button type="button" className="btn primary sm" onClick={() => testByok(provider.id)} disabled={byokTesting === provider.id}>
+                  {byokTesting === provider.id ? <Spinner size={13} /> : <Icon name="zap" size={13} />} Test
+                </button>
+                <button type="button" className="btn ghost sm" onClick={() => removeByok(provider.id)}>
+                  <Icon name="x" size={13} /> Remove
+                </button>
+              </div>
+            </Glass>
+          ))}
+        </div>
+
+        <Glass className="provider-card" sheen style={{ marginTop: 14 }}>
+          <form className="login-form" onSubmit={addByok}>
+            <div className="byok-grid">
+              <label className="field"><span>Name</span>
+                <input required value={byokForm.name} onChange={(e) => setByokForm({ ...byokForm, name: e.target.value })} placeholder="My router" />
+              </label>
+              <label className="field"><span>Kind</span>
+                <select className="mode-select" value={byokForm.kind} onChange={(e) => setByokForm({ ...byokForm, kind: e.target.value })}>
+                  <option value="openai">OpenAI-compatible</option>
+                  <option value="anthropic">Anthropic</option>
+                  <option value="gemini">Gemini</option>
+                  <option value="cohere">Cohere</option>
+                  <option value="azure">Azure OpenAI</option>
+                </select>
+              </label>
+              <label className="field"><span>Base URL</span>
+                <input required value={byokForm.base_url} onChange={(e) => setByokForm({ ...byokForm, base_url: e.target.value })} placeholder="https://router.example.com/v1" />
+              </label>
+              <label className="field"><span>Model</span>
+                <input required value={byokForm.model} onChange={(e) => setByokForm({ ...byokForm, model: e.target.value })} placeholder="model-id" />
+              </label>
+              <label className="field byok-key"><span>API key</span>
+                <input type="password" required value={byokForm.api_key} onChange={(e) => setByokForm({ ...byokForm, api_key: e.target.value })} placeholder="sk-…" autoComplete="off" />
+              </label>
+            </div>
+            <div className="provider-actions">
+              <button type="submit" className="btn primary sm" disabled={byokBusy || !byokForm.api_key}>
+                {byokBusy ? <Spinner size={13} /> : <Icon name="key" size={13} />} Save encrypted key
+              </button>
+            </div>
+          </form>
+        </Glass>
+      </div>
 
       <Glass className="provider-card" sheen>
         <div className="provider-top">

@@ -78,6 +78,10 @@ export const api = {
   providers: () => request('/api/providers'),
   testProvider: (name) => request(`/api/providers/${encodeURIComponent(name)}/test`, { method: 'POST' }),
   torStatus: () => request('/api/network/tor-status'),
+  userProviders: () => request('/api/user-providers'),
+  createUserProvider: (payload) => request('/api/user-providers', { method: 'POST', body: payload }),
+  deleteUserProvider: (id) => request(`/api/user-providers/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  testUserProvider: (id) => request(`/api/user-providers/${encodeURIComponent(id)}/test`, { method: 'POST' }),
   createRun: (payload) => request('/api/runs', { method: 'POST', body: payload }),
   getRun: (id) => request(`/api/runs/${encodeURIComponent(id)}`),
   listRuns: (limit = 24, project = null) =>

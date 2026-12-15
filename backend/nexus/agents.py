@@ -82,6 +82,7 @@ class ResearchContext:
     store: Store
     bus: EventBus
     demo: DemoEngine
+    user_id: str | None = None
 
     started: float = field(default_factory=time.monotonic)
     deadline: float = 0.0
