@@ -105,12 +105,24 @@
 - [x] Tests: html contains title+sections escaped, txt plain, zip members
 
 ## Phase 5.7 — Final verification & docs
-- [ ] Full suites green (backend + frontend), build clean, bundle size reported
-- [ ] Live smokes: local-provider scan endpoint, MCP tools/list via stdio pipe,
+- [x] Full suites green (backend + frontend), build clean, bundle size reported
+- [x] Live smokes: local-provider scan endpoint, MCP tools/list via stdio pipe,
       CLI run against the live server (demo), incognito lifecycle, share link,
       mobile/desktop screenshots (sidebar, access, report)
-- [ ] README/ARCHITECTURE-V5 delta + version bump 4.1.0, tracking completion
+- [x] README/ARCHITECTURE-V5 delta + version bump 4.1.0, tracking completion
 
 ## Deferred (unchanged)
 JS-render fetch tier · OAuth · Postgres · scheduled runs/webhooks ·
 cookie-vault authenticated fetch · native DOCX (HTML covers the need)
+
+
+---
+
+## Final status (v5 / 4.1.0)
+- Phases 5.1–5.7 implemented, each committed + pushed separately.
+- Backend 60+ tests · Frontend 30 tests · build clean (~89 KB JS gzip).
+- Live-verified: local discovery (stub Ollama), CLI run (investigative),
+  MCP stdio handshake + tools, incognito lifecycle, sidebar/access/report
+  screenshots desktop + mobile.
+- Still pending operator action: real provider key → PROVIDER-TEST-RESULTS.
+- Deferred: JS-render tier, OAuth, Postgres, scheduling/webhooks, DOCX.

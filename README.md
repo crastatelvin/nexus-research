@@ -12,7 +12,7 @@
 
 <br/>
 
-> **NEXUS Research v4** is a full-stack multi-agent research platform. A deterministic five-stage spine (SCOUT → ANALYST → VERIFIER → CRITIC → SCRIBE) is augmented by a **swarm of ReAct researcher agents** that fan out across surface, academic, code, community and onion tiers — then every quote is verified against its source before it reaches the brief. All major LLM provider kinds (OpenAI-compatible, Anthropic, Gemini, Cohere, Azure), accounts with login/logout, queued parallel runs, projects, share links and Docker deployment included.
+> **NEXUS Research v5** is a full-stack multi-agent research platform. A deterministic five-stage spine (SCOUT → ANALYST → VERIFIER → CRITIC → SCRIBE) is augmented by a **swarm of ReAct researcher agents** that fan out across surface, academic, code, community and onion tiers — then every quote is verified against its source before it reaches the brief. All major LLM provider kinds (OpenAI-compatible, Anthropic, Gemini, Cohere, Azure) **plus auto-discovered local models** (Ollama/LM Studio/vLLM/llama.cpp), accounts with login/logout, queued parallel runs, projects, share links, **incognito privacy runs**, **MCP server + CLI for other agents**, journalist/RTI/activist report styles, and Docker deployment included.
 
 <br/>
 
@@ -39,7 +39,7 @@
 - [Testing](#testing)
 - [Security Notes](#security-notes)
 
-Detailed design: [`docs/ARCHITECTURE-V3.md`](docs/ARCHITECTURE-V3.md) + [`docs/ARCHITECTURE-V4.md`](docs/ARCHITECTURE-V4.md) · Plan & tracking: [`docs/PLAN-V4.md`](docs/PLAN-V4.md), [`docs/V4-TRACKING.md`](docs/V4-TRACKING.md)
+Detailed design: [`docs/ARCHITECTURE-V5.md`](docs/ARCHITECTURE-V5.md) (deltas over V4/V3) · Plans & tracking: [`docs/PLAN-V4.md`](docs/PLAN-V4.md), [`docs/PLAN-V5.md`](docs/PLAN-V5.md)
 
 ---
 
@@ -55,7 +55,17 @@ NEXUS turns a plain-English question into a structured, cited executive brief �
 
 ---
 
-## What's new in v4
+## What's new in v5
+
+
+| v4 | v5 |
+|---|---|
+| Local models manual (Ollama env only) | **Auto-discovery** of Ollama/LM Studio/vLLM/llama.cpp at startup + Local section in Settings |
+| REST only | **MCP server + CLI** (`nexus_research` tool etc.) — other agents can run verified research natively |
+| One neutral writing voice, generic demo text | **Writing engine**: analytical / investigative / RTI-ready / advocacy-briefing styles; topic-aware professional demo corpus; numbered report sections, verdict ribbon, source-quality badges |
+| Everything persisted | **Incognito runs**: hidden from history, cache-bypassing, auto-purged |
+| Topbar navigation | **Glass sidebar** (collapsible, mobile drawer), Access page, page transitions + micro-motion |
+| md/json/csv/bib/bundle/print | + **HTML, TXT, ZIP-all** — nine real download formats |
 
 | v3 | v4 |
 |---|---|
@@ -266,10 +276,10 @@ Copy `backend/.env.example` to `backend/.env`. Highlights:
 ## Testing
 
 ```bash
-# Backend (50+ tests)
+# Backend (60+ tests)
 cd backend && ../.venv/bin/python -m pytest tests -q
 
-# Frontend (29 tests)
+# Frontend (30 tests)
 cd frontend && npm test
 ```
 
