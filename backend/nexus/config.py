@@ -254,6 +254,8 @@ class Settings:
     searx_url: str = ""
     brave_api_key: str = ""
     tavily_api_key: str = ""
+    bing_api_key: str = ""
+    bing_endpoint: str = "https://api.bing.microsoft.com"
     github_token: str = ""
     ahmia_enabled: bool = False
     engines_enabled: list[str] = field(default_factory=lambda: [
@@ -316,10 +318,14 @@ class Settings:
             searx_url=_str("NEXUS_SEARXNG_URL"),
             brave_api_key=_str("BRAVE_API_KEY"),
             tavily_api_key=_str("TAVILY_API_KEY"),
+            bing_api_key=_str("BING_API_KEY") or _str("AZURE_BING_API_KEY"),
+            bing_endpoint=_str("BING_ENDPOINT", "https://api.bing.microsoft.com"),
             github_token=_str("GITHUB_TOKEN"),
             ahmia_enabled=_bool("NEXUS_AHMIA_ENABLED", False),
             engines_enabled=_list("NEXUS_ENGINES", [
                 "duckduckgo", "wikipedia", "arxiv", "hackernews", "github",
+                "openalex", "crossref", "semanticscholar", "europepmc",
+                "mojeek", "gitlab", "stackexchange",
             ]),
             search_cache_ttl=_int("NEXUS_SEARCH_CACHE_TTL", 900),
             fetch_cache_ttl=_int("NEXUS_FETCH_CACHE_TTL", 21_600),

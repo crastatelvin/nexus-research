@@ -103,6 +103,14 @@ export default function Sources({ sources, focusSource }) {
                 {source.published_at ? (
                   <span className="chip-static">{String(source.published_at).slice(0, 10)}</span>
                 ) : null}
+                {source.accessed_at ? (
+                  <span className="chip-static" title="Retrieved at">retrieved {String(source.accessed_at).slice(0, 10)}</span>
+                ) : null}
+                {source.snapshot_url ? (
+                  <a className="chip-static" href={source.snapshot_url} target="_blank" rel="noreferrer noopener" title="Wayback Machine snapshot taken at retrieval">
+                    archive <Icon name="external" size={10} />
+                  </a>
+                ) : null}
                 {source.tier === 'onion' ? <Badge tone="low" plain>Tor</Badge> : null}
               </div>
 

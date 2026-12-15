@@ -47,6 +47,9 @@ DOMAIN_QUALITY: dict[str, float] = {
     "nih.gov": 1.14, "who.int": 1.16, "worldbank.org": 1.12, "oecd.org": 1.12,
     "europa.eu": 1.06, "wikipedia.org": 1.06, "github.com": 1.06,
     "reuters.com": 1.16, "apnews.com": 1.16, "bbc.com": 1.10, "bbc.co.uk": 1.10,
+    "openalex.org": 1.14, "doi.org": 1.12, "semanticscholar.org": 1.12,
+    "europepmc.org": 1.16, "crossref.org": 1.10, "gitlab.com": 1.04,
+    "stackoverflow.com": 1.02, "mojeek.com": 0.95,
     "ft.com": 1.08, "economist.com": 1.12, "nytimes.com": 1.06,
     "wsj.com": 1.06, "bloomberg.com": 1.08, "sciencedirect.com": 1.10,
     "springer.com": 1.08, "wiley.com": 1.06, "dl.acm.org": 1.12,
@@ -501,6 +504,260 @@ class Ahmia(Engine):
         return hits
 
 
+
+class OpenAlex(Engine):
+    """Deep-web DB connector: OpenAlex scholarly graph."""
+
+    name = "openalex"
+    tier = "academic"
+
+    def _parse(self, data: dict, limit: int) -> list[SearchHit]:
+        hits = []
+        for index, item in enumerate((data or {}).get("results", [])[:limit]):
+            doi = item.get("doi") or ""
+            location = item.get("primary_location") or {}
+            url = location.get("landing_page_url") or doi or item.get("id") or ""
+            year = item.get("publication_year")
+            hits.append(SearchHit(
+                title=_clean(item.get("title") or item.get("display_name") or ""),
+                url=url, snippet="", engine=self.name, tier=self.tier, rank=index,
+                published_at=f"{year}-01-01" if year else None,
+                extra={"doi": doi.removeprefix("https://doi.org/") or None,
+                       "openalex_id": item.get("id")},
+            ))
+        return hits
+
+    async def search(self, query: str, limit: int, options: RunOptions) -> list[SearchHit]:
+        params = urlencode({"search": query, "per-page": max(1, min(limit, 10)),
+                            "select": "id,title,display_name,publication_year,doi,primary_location"})
+        data = await self.http.get_json(
+            f"https://api.openalex.org/works?{params}",
+            ttl=self.settings.search_cache_ttl,
+            headers={"User-Agent": self.settings.user_agent},
+        )
+        return self._parse(data or {}, limit)
+
+
+class Crossref(Engine):
+    """Deep-web DB connector: Crossref DOI metadata."""
+
+    name = "crossref"
+    tier = "academic"
+
+    def _parse(self, data: dict, limit: int) -> list[SearchHit]:
+        items = ((data or {}).get("message") or {}).get("items", [])[:limit]
+        hits = []
+        for index, item in enumerate(items):
+            doi = item.get("DOI") or ""
+            title = (item.get("title") or [""])[0]
+            published = ((item.get("published-print") or item.get("published-online") or {})
+                         .get("date-parts") or [[None]])[0][0]
+            hits.append(SearchHit(
+                title=_clean(title), url=f"https://doi.org/{doi}" if doi else (item.get("URL") or ""),
+                snippet="", engine=self.name, tier=self.tier, rank=index,
+                published_at=f"{published}-01-01" if isinstance(published, int) else None,
+                extra={"doi": doi or None},
+            ))
+        return hits
+
+    async def search(self, query: str, limit: int, options: RunOptions) -> list[SearchHit]:
+        params = urlencode({"query": query, "rows": max(1, min(limit, 10)),
+                            "select": "DOI,title,URL,published-print,published-online"})
+        data = await self.http.get_json(
+            f"https://api.crossref.org/works?{params}",
+            ttl=self.settings.search_cache_ttl,
+            headers={"User-Agent": self.settings.user_agent},
+        )
+        return self._parse(data or {}, limit)
+
+
+class SemanticScholar(Engine):
+    """Deep-web DB connector: Semantic Scholar paper search."""
+
+    name = "semanticscholar"
+    tier = "academic"
+
+    def _parse(self, data: dict, limit: int) -> list[SearchHit]:
+        hits = []
+        for index, item in enumerate((data or {}).get("data", [])[:limit]):
+            abstract = item.get("abstract") or ((item.get("tldr") or {}).get("text") or "")
+            hits.append(SearchHit(
+                title=_clean(item.get("title") or ""), url=item.get("url") or "",
+                snippet=_clean(abstract)[:400], engine=self.name, tier=self.tier, rank=index,
+                published_at=item.get("publicationDate"),
+                extra={"paper_id": item.get("paperId")},
+            ))
+        return hits
+
+    async def search(self, query: str, limit: int, options: RunOptions) -> list[SearchHit]:
+        params = urlencode({"query": query, "limit": max(1, min(limit, 10)),
+                            "fields": "title,url,publicationDate,abstract,tldr"})
+        data = await self.http.get_json(
+            f"https://api.semanticscholar.org/graph/v1/paper/search?{params}",
+            ttl=self.settings.search_cache_ttl,
+        )
+        return self._parse(data or {}, limit)
+
+
+class EuropePMC(Engine):
+    """Deep-web DB connector: Europe PMC life-sciences index."""
+
+    name = "europepmc"
+    tier = "academic"
+
+    def _parse(self, data: dict, limit: int) -> list[SearchHit]:
+        results = (((data or {}).get("resultList") or {}).get("result") or [])[:limit]
+        hits = []
+        for index, item in enumerate(results):
+            pmid = item.get("pmid") or ""
+            doi = item.get("doi") or ""
+            url = (f"https://europepmc.org/article/MED/{pmid}" if pmid
+                   else f"https://doi.org/{doi}" if doi else item.get("fullTextUrlList") or "")
+            hits.append(SearchHit(
+                title=_clean(item.get("title") or ""), url=url if isinstance(url, str) else "",
+                snippet=_clean(item.get("abstractText") or "")[:400],
+                engine=self.name, tier=self.tier, rank=index,
+                published_at=f"{item['pubYear']}-01-01" if item.get("pubYear") else None,
+                extra={"doi": doi or None, "pmid": pmid or None},
+            ))
+        return hits
+
+    async def search(self, query: str, limit: int, options: RunOptions) -> list[SearchHit]:
+        params = urlencode({"query": query, "format": "json",
+                            "pageSize": max(1, min(limit, 10)), "resultType": "core"})
+        data = await self.http.get_json(
+            f"https://www.ebi.ac.uk/europepmc/webservices/rest/search?{params}",
+            ttl=self.settings.search_cache_ttl,
+        )
+        return self._parse(data or {}, limit)
+
+
+class Mojeek(Engine):
+    """Independent-index search (HTML; degrades gracefully)."""
+
+    name = "mojeek"
+    tier = "surface"
+
+    def _parse_html(self, text: str, limit: int) -> list[SearchHit]:
+        from bs4 import BeautifulSoup
+        soup = BeautifulSoup(text or "", "html.parser")
+        hits = []
+        for anchor in soup.select("h2 a[href], a.title[href]"):
+            href = anchor.get("href") or ""
+            if href.startswith("/") or not href.startswith("http"):
+                continue
+            snippet_node = anchor.find_parent(["li", "div"])
+            snippet = _clean(snippet_node.get_text(" "))[:400] if snippet_node else ""
+            hits.append(SearchHit(title=_clean(anchor.get_text(" ")), url=href,
+                                  snippet=snippet, engine=self.name, tier=self.tier,
+                                  rank=len(hits)))
+            if len(hits) >= limit:
+                break
+        return hits
+
+    async def search(self, query: str, limit: int, options: RunOptions) -> list[SearchHit]:
+        params = urlencode({"q": query, "fmt": "json"})
+        data = await self.http.get_json(
+            f"https://www.mojeek.com/search?{params}",
+            ttl=self.settings.search_cache_ttl,
+        )
+        if isinstance(data, dict) and data.get("results"):
+            hits = []
+            for index, item in enumerate(data["results"][:limit]):
+                hits.append(SearchHit(title=_clean(item.get("title") or ""),
+                                      url=item.get("url") or "",
+                                      snippet=_clean(item.get("snippet") or item.get("description") or "")[:400],
+                                      engine=self.name, tier=self.tier, rank=index))
+            return hits
+        params = urlencode({"q": query})
+        result = await self.http.get(f"https://www.mojeek.com/search?{params}",
+                                     ttl=self.settings.search_cache_ttl, max_bytes=600_000)
+        return self._parse_html(result.text, limit) if result.ok else []
+
+
+class GitLab(Engine):
+    name = "gitlab"
+    tier = "code"
+
+    def _parse(self, data, limit: int) -> list[SearchHit]:
+        hits = []
+        for index, item in enumerate((data or [])[:limit]):
+            path = item.get("path_with_namespace") or ""
+            hits.append(SearchHit(
+                title=item.get("name_with_namespace") or item.get("name") or "",
+                url=item.get("web_url") or (f"https://gitlab.com/{path}" if path else ""),
+                snippet=_clean(item.get("description") or "")[:400],
+                engine=self.name, tier=self.tier, rank=index,
+                published_at=item.get("last_activity_at"),
+                extra={"stars": item.get("star_count")},
+            ))
+        return hits
+
+    async def search(self, query: str, limit: int, options: RunOptions) -> list[SearchHit]:
+        params = urlencode({"search": query, "per_page": max(1, min(limit, 10))})
+        data = await self.http.get_json(
+            f"https://gitlab.com/api/v4/projects?{params}",
+            ttl=self.settings.search_cache_ttl,
+        )
+        return self._parse(data, limit)
+
+
+class StackExchange(Engine):
+    name = "stackexchange"
+    tier = "community"
+
+    def _parse(self, data: dict, limit: int) -> list[SearchHit]:
+        hits = []
+        for index, item in enumerate((data or {}).get("items", [])[:limit]):
+            hits.append(SearchHit(
+                title=_clean(item.get("title") or ""), url=item.get("link") or "",
+                snippet="", engine=self.name, tier=self.tier, rank=index,
+                published_at=item.get("creation_date") and str(item["creation_date"]) or None,
+                extra={"score": item.get("score"), "answers": item.get("answer_count")},
+            ))
+        return hits
+
+    async def search(self, query: str, limit: int, options: RunOptions) -> list[SearchHit]:
+        params = urlencode({"q": query, "site": "stackoverflow", "pagesize": max(1, min(limit, 10)),
+                            "order": "desc", "sort": "relevance"})
+        data = await self.http.get_json(
+            f"https://api.stackexchange.com/2.3/search/advanced?{params}",
+            ttl=self.settings.search_cache_ttl,
+        )
+        return self._parse(data or {}, limit)
+
+
+class Bing(Engine):
+    """Azure Bing Web Search (key-gated; endpoint configurable)."""
+
+    name = "bing"
+    tier = "surface"
+
+    def available(self) -> bool:
+        return bool(self.settings.bing_api_key)
+
+    def _parse(self, data: dict, limit: int) -> list[SearchHit]:
+        pages = ((data or {}).get("webPages") or {}).get("value", [])[:limit]
+        hits = []
+        for index, item in enumerate(pages):
+            hits.append(SearchHit(
+                title=_clean(item.get("name") or ""), url=item.get("url") or "",
+                snippet=_clean(item.get("snippet") or "")[:400],
+                engine=self.name, tier=self.tier, rank=index,
+                published_at=item.get("datePublished"),
+            ))
+        return hits
+
+    async def search(self, query: str, limit: int, options: RunOptions) -> list[SearchHit]:
+        params = urlencode({"q": query, "count": max(1, min(limit, 10)), "responseFilter": "Webpages"})
+        data = await self.http.get_json(
+            f"{self.settings.bing_endpoint.rstrip('/')}/v7.0/search?{params}",
+            ttl=self.settings.search_cache_ttl,
+            headers={"Ocp-Apim-Subscription-Key": self.settings.bing_api_key},
+        )
+        return self._parse(data or {}, limit)
+
+
 ENGINE_CLASSES = {
     "duckduckgo": DuckDuckGo,
     "wikipedia": Wikipedia,
@@ -511,6 +768,14 @@ ENGINE_CLASSES = {
     "brave": Brave,
     "tavily": Tavily,
     "ahmia": Ahmia,
+    "openalex": OpenAlex,
+    "crossref": Crossref,
+    "semanticscholar": SemanticScholar,
+    "europepmc": EuropePMC,
+    "mojeek": Mojeek,
+    "gitlab": GitLab,
+    "stackexchange": StackExchange,
+    "bing": Bing,
 }
 
 
@@ -525,7 +790,7 @@ class SearchAggregator:
         self.engines = {
             name: cls(settings, http, store)
             for name, cls in ENGINE_CLASSES.items()
-            if name in settings.engines_enabled or name in {"searxng", "brave", "tavily", "ahmia"}
+            if name in settings.engines_enabled or name in {"searxng", "brave", "tavily", "ahmia", "bing"}
         }
 
     def enabled_engines(self) -> list[str]:

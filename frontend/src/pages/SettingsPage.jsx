@@ -13,6 +13,7 @@ export default function SettingsPage() {
   const [testing, setTesting] = useState(null)
   const [results, setResults] = useState({})
   const [error, setError] = useState(null)
+  const [tor, setTor] = useState(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -28,6 +29,10 @@ export default function SettingsPage() {
   }, [])
 
   useEffect(() => { load() }, [load])
+
+  useEffect(() => {
+    api.torStatus().then(setTor).catch(() => setTor(null))
+  }, [])
 
   async function test(name) {
     setTesting(name)
@@ -151,6 +156,28 @@ export default function SettingsPage() {
           })}
         </div>
       )}
+
+      <Glass className="provider-card" sheen>
+        <div className="provider-top">
+          <span className="conn-dot" style={{ background: tor?.onion_ready ? 'var(--ok)' : 'var(--warn)', width: 9, height: 9 }} />
+          <span className="provider-name">Tor network</span>
+          <Badge tone={tor?.onion_ready ? 'ok' : 'muted'} plain>{tor?.onion_ready ? 'onion ready' : 'not detected'}</Badge>
+        </div>
+        <p style={{ fontSize: 12.5, color: 'var(--ink-dim)', lineHeight: 1.55 }}>
+          {tor?.configured
+            ? `Proxy configured at ${tor.proxy}. ${tor.reachable ? 'The onion tier can fetch .onion pages.' : 'Nothing answered on that port — start Tor (or fix NEXUS_TOR_PROXY) to enable onion fetching.'}`
+            : 'No proxy configured. Run Tor locally (port 9050/9150) and set NEXUS_TOR_PROXY=socks5://127.0.0.1:9050 to enable .onion fetching. The onion search index works without it; fetching does not.'}
+        </p>
+        {tor?.checked?.length ? (
+          <div className="provider-meta">
+            {tor.checked.map((c) => (
+              <span key={`${c.host}:${c.port}`} className="chip-static">
+                {c.host}:{c.port} {c.reachable ? '· reachable' : '· silent'}
+              </span>
+            ))}
+          </div>
+        ) : null}
+      </Glass>
     </section>
   )
 }

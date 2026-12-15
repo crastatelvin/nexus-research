@@ -77,6 +77,7 @@ export const api = {
   health: () => request('/api/health'),
   providers: () => request('/api/providers'),
   testProvider: (name) => request(`/api/providers/${encodeURIComponent(name)}/test`, { method: 'POST' }),
+  torStatus: () => request('/api/network/tor-status'),
   createRun: (payload) => request('/api/runs', { method: 'POST', body: payload }),
   getRun: (id) => request(`/api/runs/${encodeURIComponent(id)}`),
   listRuns: (limit = 24, project = null) =>

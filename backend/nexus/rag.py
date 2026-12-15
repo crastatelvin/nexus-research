@@ -191,6 +191,7 @@ def verify_findings(findings: list[Finding], sources: dict[str, Source],
                 partial += 1
             else:
                 unsupported += 1
+            char_start, char_end = _quote_locator(quote, source_texts.get(best_source, ""))
             verdicts.append(Claim(
                 id=f"C{claim_total}",
                 statement=finding.statement,
@@ -199,6 +200,8 @@ def verify_findings(findings: list[Finding], sources: dict[str, Source],
                 verdict=best_verdict,  # type: ignore[arg-type]
                 support=best_score,
                 note=_verdict_note(best_verdict, best_score),
+                char_start=char_start,
+                char_end=char_end,
             ))
 
         if verdicts:
@@ -242,6 +245,18 @@ def verify_findings(findings: list[Finding], sources: dict[str, Source],
     )
     return verified, verification
 
+
+
+def _quote_locator(quote: str, text: str) -> tuple[int | None, int | None]:
+    """Character range of the quote inside its source snapshot (exact, then case-insensitive)."""
+    if not quote or not text:
+        return None, None
+    index = text.find(quote)
+    if index < 0:
+        index = text.lower().find(quote.lower())
+    if index < 0:
+        return None, None
+    return index, index + len(quote)
 
 def _quotes(finding: Finding) -> list[str]:
     quotes: list[str] = []

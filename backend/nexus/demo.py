@@ -13,8 +13,9 @@ import re
 from dataclasses import dataclass
 
 from .config import DepthProfile
-from .crawl import content_hash
+from .crawl import archive_snapshot_url, content_hash
 from .models import (
+    iso_now,
     Critique,
     Finding,
     QueryPlan,
@@ -158,6 +159,8 @@ class DemoEngine:
                 published_at=doc.published, fetched=True, status_code=200,
                 word_count=len(doc.body.split()), score=1.0 - index * 0.02,
                 excerpt=doc.body[:320], content_hash=content_hash(doc.body),
+                accessed_at=iso_now(),
+                snapshot_url=archive_snapshot_url(doc.url, iso_now()),
             ))
             texts[source_id] = doc.body
         return sources, texts

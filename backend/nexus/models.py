@@ -178,6 +178,8 @@ class Source(BaseModel):
     score: float = 0.0
     excerpt: str = ""
     content_hash: str = ""
+    accessed_at: str | None = None
+    snapshot_url: str | None = None
 
 
 class Passage(BaseModel):
@@ -196,6 +198,8 @@ class Claim(BaseModel):
     verdict: Literal["supported", "partial", "unsupported", "contradicted"] = "unsupported"
     support: float = 0.0
     note: str = ""
+    char_start: int | None = None
+    char_end: int | None = None
 
 
 class Finding(BaseModel):

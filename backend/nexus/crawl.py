@@ -397,3 +397,10 @@ def dedupe_passages(passages: list[Passage], threshold: int = 3) -> list[Passage
         hashes.append(signature)
         kept.append(passage)
     return kept
+
+
+def archive_snapshot_url(url: str, when_iso: str) -> str:
+    """Wayback Machine snapshot URL for a retrieval timestamp (best-effort)."""
+    digits = "".join(ch for ch in (when_iso or "") if ch.isdigit())
+    stamp = digits[:14].ljust(14, "0") if digits else "20260101000000"
+    return f"https://web.archive.org/web/{stamp}/{url}"

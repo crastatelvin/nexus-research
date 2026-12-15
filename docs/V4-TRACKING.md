@@ -89,18 +89,18 @@ Verify: batch launched from board UI (2 runs complete); bundle round-trip + foll
 
 ## Phase 4 — Deep web, dark web, citation upgrades
 Backend:
-- [ ] New engines: `openalex`, `crossref`, `semanticscholar`, `europepmc` (deep-web DB connectors), `mojeek`, `gitlab`, `stackexchange`; optional `bing` (key-gated like Brave/Tavily)
-- [ ] Engine registry defaults documented; tier weights updated
-- [ ] `GET /api/network/tor-status` (configured? reachable? candidate ports 9050/9150 probe)
-- [ ] Onion UX honesty: ahmia engine reports `unavailable` reason when disabled; bounded `.onion` link discovery stays fetch-time-only (depth-1 via existing redirect handling — no crawler)
-- [ ] Source provenance: `accessed_at`, `snapshot_url` (web.archive.org), on `Source` model for live + demo paths
-- [ ] Claim quote locators: `char_start/char_end` into source snapshot text in `rag.py`
-- [ ] Tests: engine payload parsers (MockTransport), tor-status shaping, snapshot URL building, quote locator correctness
+- [x] New engines: `openalex`, `crossref`, `semanticscholar`, `europepmc` (deep-web DB connectors), `mojeek`, `gitlab`, `stackexchange`; optional `bing` (key-gated like Brave/Tavily)
+- [x] Engine registry defaults documented; tier weights updated
+- [x] `GET /api/network/tor-status` (configured? reachable? candidate ports 9050/9150 probe)
+- [x] Onion UX honesty: ahmia engine reports `unavailable` reason when disabled; bounded `.onion` link discovery stays fetch-time-only (depth-1 via existing redirect handling — no crawler)
+- [x] Source provenance: `accessed_at`, `snapshot_url` (web.archive.org), on `Source` model for live + demo paths
+- [x] Claim quote locators: `char_start/char_end` into source snapshot text in `rag.py`
+- [x] Tests: engine payload parsers (MockTransport), tor-status shaping, snapshot URL building, quote locator correctness
 
 Frontend:
-- [ ] Sources cards: "Accessed <date>" + Archive link; tier chip for onion shows Tor state
-- [ ] TopBar/Settings: Tor status indicator on Settings page (Network section)
-- [ ] Landing engine strip reflects new engines automatically via `/api/config`
+- [x] Sources cards: "Accessed <date>" + Archive link; tier chip for onion shows Tor state
+- [x] TopBar/Settings: Tor status indicator on Settings page (Network section)
+- [x] Landing engine strip reflects new engines automatically via `/api/config`
 
 Verify: config lists new engines; demo + mocked-engine tests; tor-status endpoint responds correctly with/without Tor.
 

@@ -19,7 +19,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 
 from .config import DepthProfile, Settings
-from .crawl import chunk_text, dedupe_passages, extract_page, hamming, simhash
+from .crawl import archive_snapshot_url, chunk_text, dedupe_passages, extract_page, hamming, simhash
 from .db import Store
 from .demo import DemoEngine
 from .events import EventBus
@@ -352,6 +352,8 @@ class Scout(Agent):
                     score=hit.score,
                     excerpt=(page.excerpt if page else hit.snippet)[:400],
                     content_hash=(page.content_hash if page else ""),
+                    accessed_at=iso_now(),
+                    snapshot_url=archive_snapshot_url(hit.url, iso_now()),
                 )
 
                 async with lock:

@@ -456,6 +456,51 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def providers():
         return {"providers": app.state.llm.status()}
 
+    @api.get("/network/tor-status")
+    async def tor_status():
+        """Is a Tor SOCKS proxy reachable? (onion tier readiness, honestly reported)"""
+        import asyncio as _asyncio
+        from urllib.parse import urlsplit as _urlsplit
+
+        configured = bool(settings.tor_proxy)
+        candidates: list[tuple[str, int]] = []
+        reachable = False
+        proxy_label = None
+        if configured:
+            parts = _urlsplit(settings.tor_proxy)
+            host = parts.hostname or "127.0.0.1"
+            port = parts.port or 9050
+            candidates.append((host, port))
+            proxy_label = f"{host}:{port}"
+        else:
+            candidates = [("127.0.0.1", 9050), ("127.0.0.1", 9150)]
+
+        checks = []
+        for host, port in candidates:
+            ok = False
+            try:
+                reader, writer = await _asyncio.wait_for(
+                    _asyncio.open_connection(host, port), timeout=1.5,
+                )
+                ok = True
+                writer.close()
+                try:
+                    await writer.wait_closed()
+                except Exception:
+                    pass
+            except Exception:  # noqa: BLE001 - closed/refused/timeout all mean "not there"
+                ok = False
+            checks.append({"host": host, "port": port, "reachable": ok})
+            reachable = reachable or ok
+
+        return {
+            "configured": configured,
+            "proxy": proxy_label,
+            "reachable": reachable,
+            "onion_ready": reachable,
+            "checked": checks,
+        }
+
     @api.post("/providers/{name}/test")
     async def test_provider(name: str):
         result = await app.state.llm.test_provider(name)
