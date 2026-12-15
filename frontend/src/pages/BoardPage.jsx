@@ -110,7 +110,7 @@ export default function BoardPage() {
         <div className="provider-grid" aria-busy="true">{[0, 1].map((i) => <div key={i} className="skeleton" style={{ height: 130 }} />)}</div>
       ) : runs.length === 0 ? (
         <Glass className="empty" style={{ padding: '56px 24px' }}>
-          <span className="glyph">◌</span>
+          <span className="glyph"><Icon name="grid" size={26} /></span>
           <span>No runs yet. Launch a batch above or ask a single question on the home page.</span>
         </Glass>
       ) : (

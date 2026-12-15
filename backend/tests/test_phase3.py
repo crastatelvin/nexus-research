@@ -12,7 +12,7 @@ from tests.conftest import wait_for_run
 @pytest.fixture()
 def queued_client(tmp_path):
     settings = Settings(
-        db_path=tmp_path / "queue.sqlite", providers=[], api_key="",
+        db_path=tmp_path / "queue.sqlite", providers=[], api_key="", auth_mode="off",
         cors_origins=["*"], demo_event_delay_ms=0, respect_robots=False,
         allow_private_networks=True, rate_limit_per_minute=10_000,
         max_concurrent_runs=1,

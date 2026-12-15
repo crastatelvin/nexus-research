@@ -15,6 +15,7 @@ def settings(tmp_path):
         db_path=tmp_path / "nexus-test.sqlite",
         providers=[],
         api_key="",
+        auth_mode="off",
         cors_origins=["*"],
         demo_event_delay_ms=0,
         respect_robots=False,

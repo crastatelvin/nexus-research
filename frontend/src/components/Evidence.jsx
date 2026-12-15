@@ -64,7 +64,7 @@ export default function Evidence({ findings, sources }) {
 
       {visible.length === 0 ? (
         <Glass className="empty">
-          <span className="glyph">◇</span>
+          <span className="glyph"><Icon name="search" size={26} /></span>
           <span>No findings match this filter.</span>
         </Glass>
       ) : (

@@ -64,7 +64,9 @@ class WorkerResult:
 
 
 def swarm_enabled(ctx) -> bool:
-    style = getattr(ctx.settings, "agent_style", "swarm") or "swarm"
+    # Per-run choice (composer/MCP/CLI) wins; "" inherits the server setting.
+    per_run = getattr(getattr(ctx, "options", None), "agent_style", "") or ""
+    style = per_run or getattr(ctx.settings, "agent_style", "swarm") or "swarm"
     return style.lower() == "swarm"
 
 

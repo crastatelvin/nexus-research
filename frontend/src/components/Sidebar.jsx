@@ -91,8 +91,13 @@ export default function Sidebar({ routeName, mobileOpen, onClose }) {
         </button>
 
         <div className="side-foot">
-          {authMode === 'users' ? (
-            user ? (
+          {authMode !== 'users' ? (
+            <a className="side-link" href="#/login" onClick={onClose}
+               title={authMode === 'shared' ? 'API-key mode — open account page' : 'Local mode — open account page'}>
+              <Icon name={authMode === 'shared' ? 'key' : 'user'} size={17} />
+              <span className="side-link-label">{authMode === 'shared' ? 'API key' : 'Account'}</span>
+            </a>
+          ) : user ? (
               <div className="side-user">
                 <span className="avatar" aria-hidden="true">
                   {(user.display_name || user.email || '?').slice(0, 1).toUpperCase()}
@@ -107,8 +112,7 @@ export default function Sidebar({ routeName, mobileOpen, onClose }) {
                 <Icon name="user" size={17} />
                 <span className="side-link-label">Log in</span>
               </a>
-            )
-          ) : null}
+            )}
 
           <button type="button" className="side-link side-foot-btn" onClick={toggleTheme}
                   aria-label="Toggle theme" title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}>

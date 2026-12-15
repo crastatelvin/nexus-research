@@ -61,7 +61,7 @@ export default function App() {
       <main className="app-main" key={route.name}>
         {booted && authMode === 'users' && !user && route.name !== 'login' && route.name !== 'shared' ? (
           <LoginPage />
-        ) : route.name === 'login' && authMode === 'users' && !user ? (
+        ) : route.name === 'login' && !user ? (
           <LoginPage />
         ) : route.name === 'landing' ? <LandingPage /> : null}
         {route.name === 'run' ? <RunPage key={route.id} runId={route.id} /> : null}

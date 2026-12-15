@@ -105,6 +105,7 @@ export function createStore({ client = api, stream = openEventStream, nav = navi
     try {
       const data = await client.login(email, password)
       set({ user: data.user || null, authMode: data.auth_mode || 'users', authBusy: false })
+      loadConfig()
       loadHistory()
       return { ok: true }
     } catch (error) {
@@ -118,6 +119,7 @@ export function createStore({ client = api, stream = openEventStream, nav = navi
     try {
       const data = await client.register(email, password, displayName)
       set({ user: data.user || null, authMode: data.auth_mode || 'users', authBusy: false })
+      loadConfig()
       loadHistory()
       return { ok: true }
     } catch (error) {
@@ -161,7 +163,8 @@ export function createStore({ client = api, stream = openEventStream, nav = navi
         depth: payload.depth,
         mode: payload.mode,
         tiers: payload.tiers,
-        report_style: payload.report_style,
+        report_style: payload.reportStyle || payload.report_style,
+        agent_style: payload.agentStyle,
         incognito: payload.incognito || false,
       })
       set({ starting: false, runId: response.run_id, tab: 'overview', focusSource: null })

@@ -80,6 +80,7 @@ def test_users_are_isolated(auth_client):
 
 def test_off_mode_needs_no_login(tmp_path):
     settings = Settings(db_path=tmp_path / "off.sqlite", providers=[], api_key="",
+                        auth_mode="off",
                         demo_event_delay_ms=0, rate_limit_per_minute=10_000)
     assert settings.auth_mode == "off"
     with TestClient(create_app(settings)) as client:

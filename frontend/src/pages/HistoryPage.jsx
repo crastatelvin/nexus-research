@@ -91,7 +91,7 @@ export default function HistoryPage() {
         <Glass className="empty">Loading runs…</Glass>
       ) : history.length === 0 ? (
         <Glass className="empty" style={{ padding: '64px 24px' }}>
-          <span className="glyph">◌</span>
+          <span className="glyph"><Icon name="search" size={26} /></span>
           <span>No runs yet.</span>
           <a className="btn primary sm" href="#/" style={{ marginTop: '10px' }}>Ask your first question</a>
         </Glass>

@@ -30,7 +30,7 @@ export default function SharedPage({ token }) {
     return (
       <section className="settings-wrap">
         <Glass className="empty" style={{ padding: '56px 24px' }}>
-          <span className="glyph">⚠</span>
+          <span className="glyph"><Icon name="alert" size={26} /></span>
           <span>This share link is invalid or has expired.</span>
           <a className="btn primary sm" href="#/">Open NEXUS</a>
         </Glass>

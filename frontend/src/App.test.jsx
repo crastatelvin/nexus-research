@@ -70,6 +70,6 @@ describe('App', () => {
 
     render(<App />)
     expect(await screen.findByText('What is the evidence on X?')).toBeInTheDocument()
-    expect(screen.getByText(/SCOUT/i)).toBeInTheDocument()
+    expect(screen.getAllByText(/SCOUT/i).length).toBeGreaterThan(0)
   })
 })

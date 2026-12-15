@@ -28,7 +28,7 @@ export default function HistoryList({ limit = 12, compact = true }) {
 
       {items.length === 0 ? (
         <div className="empty" style={{ padding: '22px 8px' }}>
-          <span className="glyph">◌</span>
+          <span className="glyph"><Icon name="history" size={26} /></span>
           <span>No runs yet. Ask your first question.</span>
         </div>
       ) : (

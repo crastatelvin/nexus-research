@@ -2606,3 +2606,12 @@ button:active, .btn:active { transform: scale(0.97); }
   .topbar { display: none; }
   .app-main { padding-top: 10px; }
 }
+.swarm-preview-text { font-size: 12.5px; color: var(--ink-dim); line-height: 1.6; }
+.swarm-ghosts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.swarm-ghost {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: var(--radius-pill);
+  border: 1px dashed var(--hairline); font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-faint);
+  animation: ghost-pulse 2.2s ease-in-out infinite;
+}
+@keyframes ghost-pulse { 0%,100% { opacity: 0.55; } 50% { opacity: 1; border-color: color-mix(in oklab, var(--accent) 45%, transparent); color: var(--accent); } }
+.agent-seg button { display: inline-flex; align-items: center; gap: 5px; }

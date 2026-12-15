@@ -316,7 +316,7 @@ class Settings:
 
     def __post_init__(self) -> None:
         if not self.auth_mode:
-            self.auth_mode = "shared" if self.api_key else "off"
+            self.auth_mode = "shared" if self.api_key else "users"
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -329,7 +329,7 @@ class Settings:
             db_path=Path(db_raw),
             cors_origins=origins or ["*"],
             api_key=_str("NEXUS_API_KEY"),
-            auth_mode=(_str("NEXUS_AUTH_MODE").lower() or ("shared" if _str("NEXUS_API_KEY") else "off")),
+            auth_mode=(_str("NEXUS_AUTH_MODE").lower() or ("shared" if _str("NEXUS_API_KEY") else "users")),
             log_level=_str("NEXUS_LOG_LEVEL", "INFO").upper(),
             rate_limit_per_minute=_int("NEXUS_RATE_LIMIT", 120),
             max_body_bytes=_int("NEXUS_MAX_BODY_BYTES", 2 * 1024 * 1024),

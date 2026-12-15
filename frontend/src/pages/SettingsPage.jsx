@@ -145,7 +145,7 @@ export default function SettingsPage() {
 
       {error ? (
         <Glass className="empty">
-          <span className="glyph">⚠</span>
+          <span className="glyph"><Icon name="alert" size={26} /></span>
           <span>{error}</span>
         </Glass>
       ) : null}
@@ -156,7 +156,7 @@ export default function SettingsPage() {
         </div>
       ) : providers.length === 0 ? (
         <Glass className="empty" sheen>
-          <span className="glyph">◇</span>
+          <span className="glyph"><Icon name="bot" size={26} /></span>
           <span>
             <strong>No providers configured or discovered.</strong>
             <br />
@@ -179,7 +179,7 @@ export default function SettingsPage() {
           )}
           {!localProviders.length ? (
             <Glass className="empty" style={{ padding: '28px 24px' }}>
-              <span className="glyph">◎</span>
+              <span className="glyph"><Icon name="globe" size={26} /></span>
               <span>
                 No local runtime answered on :11434 / :1234 / :8000 / :8080.
                 Start Ollama or LM Studio and restart the server (or set{' '}

@@ -185,7 +185,7 @@ export default function RunPage({ runId }) {
             </>
           ) : status === 'error' ? (
             <Glass className="empty" style={{ padding: '56px 24px' }}>
-              <span className="glyph">⚠</span>
+              <span className="glyph"><Icon name="alert" size={26} /></span>
               <span>{run?.error || 'The run ended before a brief was produced.'}</span>
               <a className="btn sm" href="#/" style={{ marginTop: '8px' }}>Start a new run</a>
             </Glass>
@@ -202,7 +202,7 @@ export default function RunPage({ runId }) {
           events={events}
           warnings={result?.warnings}
         />
-        <SwarmPanel swarm={swarm} />
+        <SwarmPanel swarm={swarm} active={isActive} depth={run?.options?.depth} agentStyle={run?.options?.agent_style} />
         <Activity events={events} />
       </aside>
     </div>

@@ -7,8 +7,36 @@ const ACTION_ICON = { search: 'search', fetch: 'download', retrieve: 'layers', f
  * current thought, action and step count, animated as events stream in.
  * Renders nothing until a swarm has actually been deployed.
  */
-export default function SwarmPanel({ swarm }) {
-  if (!swarm?.deployed || !swarm.workers?.length) return null
+const DEPTH_WORKERS = { quick: 1, standard: 3, deep: 5, exhaustive: 8 }
+
+export default function SwarmPanel({ swarm, active = false, depth = 'standard', agentStyle = '' }) {
+  if (!swarm?.deployed || !swarm.workers?.length) {
+    if (!active) return null
+    const count = DEPTH_WORKERS[depth] || 3
+    const isPipeline = (agentStyle || '') === 'pipeline'
+    return (
+      <Glass className="panel swarm-panel no-print" sheen>
+        <div className="panel-head">
+          <span className="panel-title">Agent swarm</span>
+          <Badge tone="muted" plain>{isPipeline ? 'pipeline mode' : 'ReAct · standing by'}</Badge>
+        </div>
+        <p className="swarm-preview-text">
+          {isPipeline
+            ? 'Pipeline mode selected for this run — the fixed five-stage flow handles research without swarm workers.'
+            : `${count} ReAct researcher(s) will deploy at the SCOUT stage: each observes the evidence pool, searches remaining tiers, fetches sources and hands findings to the supervisor. Every quote is still verifier-checked downstream.`}
+        </p>
+        {!isPipeline ? (
+          <div className="swarm-ghosts" aria-hidden="true">
+            {Array.from({ length: count }, (_, i) => (
+              <span key={i} className="swarm-ghost" style={{ animationDelay: `${i * 160}ms` }}>
+                <Icon name="bot" size={12} /> SWARM-{i + 1}
+              </span>
+            ))}
+          </div>
+        ) : null}
+      </Glass>
+    )
+  }
 
   return (
     <Glass className="panel swarm-panel no-print" sheen>

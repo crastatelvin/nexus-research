@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { formatClock } from '../lib/format.js'
-import { Glass } from './ui.jsx'
+import { Glass, Icon } from './ui.jsx'
 
 const DOT = {
   SCOUT: 'S',
@@ -32,7 +32,7 @@ export default function Activity({ events, limit = 70 }) {
 
       {items.length === 0 ? (
         <div className="empty" style={{ padding: '26px 8px' }}>
-          <span className="glyph">◇</span>
+          <span className="glyph"><Icon name="spark" size={26} /></span>
           <span>Events appear here as the crew works.</span>
         </div>
       ) : (

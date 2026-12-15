@@ -28,6 +28,9 @@ export default function Composer({ compact = false }) {
   const [depth, setDepth] = useState('standard')
   const [mode, setMode] = useState('auto')
   const [incognito, setIncognito] = useState(false)
+  const [agentStyle, setAgentStyle] = useState(() => {
+    try { return localStorage.getItem('nexus.agent_style') || 'swarm' } catch { return 'swarm' }
+  })
   const [reportStyle, setReportStyle] = useState(() => {
     try { return localStorage.getItem('nexus.report_style') || 'analytical' } catch { return 'analytical' }
   })
@@ -64,7 +67,8 @@ export default function Composer({ compact = false }) {
     event?.preventDefault()
     if (!question.trim() || starting) return
     try { localStorage.setItem('nexus.report_style', reportStyle) } catch { /* ignore */ }
-    const id = await start({ question, depth, mode, tiers: [...tiers], reportStyle, incognito })
+    try { localStorage.setItem('nexus.agent_style', agentStyle) } catch { /* ignore */ }
+    const id = await start({ question, depth, mode, tiers: [...tiers], reportStyle, incognito, agentStyle })
     if (id) setQuestion('')
   }
 
@@ -133,6 +137,15 @@ export default function Composer({ compact = false }) {
         </div>
 
         <div className="composer-actions">
+          <div className="segmented agent-seg" role="group" aria-label="Agent style" title="Swarm: parallel ReAct researchers that search, fetch and hand off. Pipeline: fixed five-stage flow.">
+            <button type="button" className={agentStyle === 'swarm' ? 'active' : ''} onClick={() => setAgentStyle('swarm')}>
+              <Icon name="bot" size={12} /> Swarm
+            </button>
+            <button type="button" className={agentStyle === 'pipeline' ? 'active' : ''} onClick={() => setAgentStyle('pipeline')}>
+              <Icon name="list" size={12} /> Pipeline
+            </button>
+          </div>
+
           <select
             className="mode-select"
             value={reportStyle}

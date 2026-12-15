@@ -112,6 +112,7 @@ class RunOptions(BaseModel):
     safe_search: bool = True
     language: str = "en"
     report_style: Literal["analytical", "investigative", "rti", "briefing"] = "analytical"
+    agent_style: str = ""  # "" inherits server setting; or "swarm" | "pipeline"
     incognito: bool = False
 
     @field_validator("tiers")
@@ -142,6 +143,7 @@ class ResearchRequest(BaseModel):
     tiers: list[str] | None = None
     engines: list[str] | None = None
     report_style: str | None = None
+    agent_style: str | None = None
     incognito: bool = False
     options: RunOptions | None = None
 
@@ -163,6 +165,8 @@ class ResearchRequest(BaseModel):
             merged["engines"] = self.engines
         if self.report_style in {"analytical", "investigative", "rti", "briefing"}:
             merged["report_style"] = self.report_style
+        if self.agent_style in {"swarm", "pipeline"}:
+            merged["agent_style"] = self.agent_style
         if self.incognito:
             merged["incognito"] = True
         return RunOptions.model_validate(merged)
