@@ -2,331 +2,397 @@
 
 <img src="docs/images/nexus-logo.png" alt="NEXUS Research logo" width="180"/>
 
-### A Multi-Agent AI Research Workspace — Watch Five Agents Turn a Question Into a Verified Brief
+# NEXUS Research
 
-[![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![React](https://img.shields.io/badge/React-19.x-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
-[![Vite](https://img.shields.io/badge/Vite-8.x-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
+### Multi-agent research with a ReAct swarm — every claim quote-verified before it reaches the brief
 
-<br/>
-
-> **NEXUS Research v5** is a full-stack multi-agent research platform. A deterministic five-stage spine (SCOUT → ANALYST → VERIFIER → CRITIC → SCRIBE) is augmented by a **swarm of ReAct researcher agents** that fan out across surface, academic, code, community and onion tiers — then every quote is verified against its source before it reaches the brief. All major LLM provider kinds (OpenAI-compatible, Anthropic, Gemini, Cohere, Azure) **plus auto-discovered local models** (Ollama/LM Studio/vLLM/llama.cpp), accounts with login/logout, queued parallel runs, projects, share links, **incognito privacy runs**, **MCP server + CLI for other agents**, journalist/RTI/activist report styles, and Docker deployment included.
+[![Stars](https://api.gitlytics.dev/api/badge/crastatelvin/nexus-research/stars.svg?variant=clay&theme=gitlytics-dark&shape=pill)](https://github.com/crastatelvin/nexus-research/stargazers)
+[![Engines](https://api.gitlytics.dev/api/badge/static.svg?label=search_engines&message=17&color=blue&variant=clay&theme=gitlytics-dark&shape=pill)](https://github.com/crastatelvin/nexus-research)
+[![Tests](https://api.gitlytics.dev/api/badge/static.svg?label=tests&message=98_passing&color=green&variant=clay&theme=gitlytics-dark&shape=pill)](https://github.com/crastatelvin/nexus-research)
+[![Version](https://api.gitlytics.dev/api/badge/static.svg?label=version&message=4.1.0&color=purple&variant=clay&theme=gitlytics-dark&shape=pill)](https://github.com/crastatelvin/nexus-research/releases)
+[![License](https://api.gitlytics.dev/api/badge/static.svg?label=license&message=MIT&color=green&variant=clay&theme=gitlytics-dark&shape=pill)](LICENSE)
 
 <br/>
 
-![Multi-Agent](https://img.shields.io/badge/Agents-SCOUT%20%7C%20ANALYST%20%7C%20VERIFIER%20%7C%20CRITIC%20%7C%20SCRIBE-f3b44f?style=for-the-badge) ![Verified Quotes](https://img.shields.io/badge/Quote_Verification-Deterministic-5aa6ff?style=for-the-badge) ![Lightweight](https://img.shields.io/badge/Frontend-78KB_gzip-b189ff?style=for-the-badge)
+<img src="https://api.gitlytics.dev/api/logos/python.svg?style=logo_text&variant=clay&theme=gitlytics-dark&shape=squircle" height="28" alt="Python"/>
+<img src="https://api.gitlytics.dev/api/logos/fastapi.svg?style=logo_text&variant=clay&theme=gitlytics-dark&shape=squircle" height="28" alt="FastAPI"/>
+<img src="https://api.gitlytics.dev/api/logos/react.svg?style=logo_text&variant=clay&theme=gitlytics-dark&shape=squircle" height="28" alt="React"/>
+<img src="https://api.gitlytics.dev/api/logos/vite.svg?style=logo_text&variant=clay&theme=gitlytics-dark&shape=squircle" height="28" alt="Vite"/>
+<img src="https://api.gitlytics.dev/api/logos/sqlite.svg?style=logo_text&variant=clay&theme=gitlytics-dark&shape=squircle" height="28" alt="SQLite"/>
+<img src="https://api.gitlytics.dev/api/logos/docker.svg?style=logo_text&variant=clay&theme=gitlytics-dark&shape=squircle" height="28" alt="Docker"/>
+<img src="https://api.gitlytics.dev/api/logos/javascript.svg?style=logo_text&variant=clay&theme=gitlytics-dark&shape=squircle" height="28" alt="JavaScript"/>
+<img src="https://api.gitlytics.dev/api/logos/html5.svg?style=logo_text&variant=clay&theme=gitlytics-dark&shape=squircle" height="28" alt="HTML5"/>
+<img src="https://api.gitlytics.dev/api/logos/css3.svg?style=logo_text&variant=clay&theme=gitlytics-dark&shape=squircle" height="28" alt="CSS3"/>
+<img src="https://api.gitlytics.dev/api/logos/mcp.svg?style=logo_text&variant=clay&theme=gitlytics-dark&shape=squircle" height="28" alt="MCP"/>
+<img src="https://api.gitlytics.dev/api/logos/ollama.svg?style=logo_text&variant=clay&theme=gitlytics-dark&shape=squircle" height="28" alt="Ollama"/>
+<img src="https://api.gitlytics.dev/api/logos/github.svg?style=logo_text&variant=clay&theme=gitlytics-dark&shape=squircle" height="28" alt="GitHub"/>
+
+> **NEXUS turns a question into a cited, verified brief.** A deterministic five-stage spine
+> (SCOUT → ANALYST → VERIFIER → CRITIC → SCRIBE) is augmented by a **swarm of ReAct researcher
+> agents** that fan out across surface, academic, code, community and onion tiers. Every quote is
+> checked verbatim against its source; confidence is calibrated against *measured* grounding —
+> never vibes. Built for journalists, RTI workers, activists and analysts who need evidence they
+> can defend.
 
 </div>
 
 ---
 
-## Table of Contents
+## Contents
 
-- [Overview](#overview)
-- [What's new in v4](#whats-new-in-v4)
+- [Screenshots](#screenshots)
 - [Features](#features)
 - [Architecture](#architecture)
-- [Tech Stack](#tech-stack)
-- [Quick Start](#quick-start)
-- [Usage](#usage)
-- [The Five Agents](#the-five-agents)
-- [Search Tiers & Engines](#search-tiers--engines)
-- [API Reference](#api-reference)
+- [Quick start](#quick-start)
+- [Agent styles & report styles](#agent-styles--report-styles)
+- [Providers & local models](#providers--local-models)
+- [Search tiers & engines](#search-tiers--engines)
+- [MCP & CLI](#mcp--cli)
+- [Accounts, privacy & incognito](#accounts-privacy--incognito)
+- [Exports](#exports)
+- [API reference](#api-reference)
 - [Configuration](#configuration)
-- [Running Modes](#running-modes)
+- [Security model](#security-model)
 - [Testing](#testing)
-- [Security Notes](#security-notes)
-
-Detailed design: [`docs/ARCHITECTURE-V5.md`](docs/ARCHITECTURE-V5.md) (deltas over V4/V3) · Plans & tracking: [`docs/PLAN-V4.md`](docs/PLAN-V4.md), [`docs/PLAN-V5.md`](docs/PLAN-V5.md)
+- [Project structure](#project-structure)
 
 ---
 
-## Overview
+## Screenshots
 
-NEXUS turns a plain-English question into a structured, cited executive brief — and shows its work at every step. Instead of one opaque LLM call, the pipeline decomposes the question, searches five evidence tiers in parallel, reads and indexes the pages, extracts findings, **verifies each quote verbatim against its source**, attacks the result adversarially, and only then writes the brief.
-
-- Enter a question, pick a **depth** (quick / standard / deep / exhaustive), select **evidence tiers**, choose a **mode** (auto / live / demo)
-- Watch the **five-stage rail** and live trace animate as each agent works (SSE, resumable)
-- Inspect **Overview / Evidence / Sources / Report / Metrics** tabs — citations are clickable in both directions
-- Export as **Markdown, JSON, CSV, BibTeX**, or print/PDF from the browser
-- Run **fully offline in demo mode** — deterministic synthetic evidence through the real verifier, no API key required
-
----
-
-## What's new in v5
-
-
-| v4 | v5 |
+| Landing (dark) | Run workspace + swarm |
 |---|---|
-| Local models manual (Ollama env only) | **Auto-discovery** of Ollama/LM Studio/vLLM/llama.cpp at startup + Local section in Settings |
-| REST only | **MCP server + CLI** (`nexus_research` tool etc.) — other agents can run verified research natively |
-| One neutral writing voice, generic demo text | **Writing engine**: analytical / investigative / RTI-ready / advocacy-briefing styles; topic-aware professional demo corpus; numbered report sections, verdict ribbon, source-quality badges |
-| Everything persisted | **Incognito runs**: hidden from history, cache-bypassing, auto-purged |
-| Topbar navigation | **Glass sidebar** (collapsible, mobile drawer), Access page, page transitions + micro-motion |
-| md/json/csv/bib/bundle/print | + **HTML, TXT, ZIP-all** — nine real download formats |
+| <img src="docs/screenshots/v5/landing.png" alt="NEXUS landing page" width="100%"/> | <img src="docs/screenshots/v5/run-overview.png" alt="Run workspace with agent swarm" width="100%"/> |
 
-| v3 | v4 |
+| Investigative report | Evidence ledger |
 |---|---|
-| OpenAI-compatible providers only, no test harness | **All provider kinds** (Anthropic, Gemini, Cohere, Azure + OpenAI-compat) with adapter layer, `/api/providers` test endpoint, probe CLI, Settings UI |
-| Shared bearer key, global runs | **Accounts**: register/login/logout, server-side sessions, per-user ownership (modes: off/shared/users) |
-| One run at a time in UI, 429 past cap | **Queue + batch + runs board + compare**, projects/tags, bundle import/export, follow-up lineage, share links |
-| 5 default engines, stub onion tier | **12 runtime engines** (OpenAlex, Crossref, Semantic Scholar, Europe PMC, Mojeek, GitLab, Stack Exchange, Bing…), Tor status endpoint, citation provenance (accessed_at + Wayback snapshot + quote offsets) |
-| Fixed pipeline only | **Swarm layer**: parallel ReAct workers with search/fetch/retrieve tools + supervisor handoffs over a shared blackboard |
-| Manual uvicorn/npm | **Docker** multi-stage image + compose (optional Tor/SearXNG sidecars) |
+| <img src="docs/screenshots/v5/report.png" alt="Investigative report" width="100%"/> | <img src="docs/screenshots/v5/evidence.png" alt="Evidence with verdicts" width="100%"/> |
 
-| v1/v2 | v3 (`v3-liquid` branch) |
+| Runs board | Providers & Tor |
 |---|---|
-| 4 agents, WebSocket, ReactFlow graph, Tailwind, axios, framer-motion, jspdf | 5 stages, SSE with replay/resume, custom Liquid Glass CSS, **React only** (252 KB JS / 78 KB gzip) |
-| DuckDuckGo scraping only | 10 engine adapters across 5 tiers (surface / academic / code / community / onion), RRF fusion, domain-quality priors |
-| GPT/Groq SDKs, ~12k token budget | Raw-`httpx` OpenAI-compatible client: priority failover, circuit breaker, JSON repair, per-run token ledger, depth budgets 9k–130k |
-| LLM-judged quality | **Deterministic verification**: quote grounding, coverage, multi-domain agreement — computed in code, never by a model |
-| Ad-hoc scraping | Politeness layer: robots.txt + crawl-delay, per-host rate/concurrency caps, SSRF guard, streaming byte caps, ETag cache |
-| PDF via jspdf | Print stylesheet + MD/JSON/CSV/BibTeX exports |
+| <img src="docs/screenshots/v5/board.png" alt="Runs board" width="100%"/> | <img src="docs/screenshots/v5/settings.png" alt="Provider settings" width="100%"/> |
+
+| MCP & CLI access | Sign in |
+|---|---|
+| <img src="docs/screenshots/v5/access.png" alt="MCP and CLI access page" width="100%"/> | <img src="docs/screenshots/v5/login.png" alt="Sign in page" width="100%"/> |
+
+| Landing (light) | |
+|---|---|
+| <img src="docs/screenshots/v5/landing-light.png" alt="Landing page in light theme" width="100%"/> | |
 
 ---
 
 ## Features
 
-| Feature | Description |
+| Area | Highlights |
 |---|---|
-| 🔎 **SCOUT** | Decomposes the question into orthogonal sub-questions (LLM-planned, heuristic fallback), fans out across all selected tiers concurrently, fetches + extracts pages, dedupes by simhash, enforces per-domain diversity |
-| 📚 **ANALYST** | Chunks every readable page, builds a hybrid BM25 + embedding index, retrieves evidence per sub-question, extracts findings with quotes |
-| ✅ **VERIFIER** | Locates every quote in its cited source (normalized exact match). Supported / partial / unsupported verdicts feed coverage + confidence |
-| 🧑‍⚖️ **CRITIC** | Adversarial review: logical flaws, missing perspectives, bias risks, overstatements. Confidence is *calibrated against measured grounding*, not vibes |
-| ✍️ **SCRIBE** | Cited brief: executive summary, background, analysis, key findings, critical perspectives, recommendations, limitations, conclusion. Degrades to a labelled deterministic fallback when evidence or budget runs out |
-| 🎛️ **Depths** | quick (4 sources) → exhaustive (22 sources, 130k token budget), each with its own deadline |
-| 🌐 **5 tiers** | Surface web, academic, code, community, onion (Tor) — independently selectable per run |
-| ⚡ **Resilient streaming** | SSE with `Last-Event-ID` resume, jittered reconnect, polling fallback; connection state always visible in the top bar |
-| 🪟 **Liquid Glass UI** | Apple-style glass in dark *and* light, specular rims, ⌘K command palette, keyboard-navigable tabs, reduced-motion + print support, fully responsive |
+| 🔎 **Verified pipeline** | SCOUT → ANALYST → VERIFIER → CRITIC → SCRIBE; quote grounding is deterministic code, coverage/agreement computed — confidence calibrated against measurement |
+| 🐝 **Swarm mode (default)** | Parallel ReAct researchers (search → fetch → retrieve → handoff) over a shared blackboard, per-run selectable vs fixed Pipeline |
+| ✍️ **Audience writing styles** | Analytical · **Investigative** (journalists) · **RTI-ready** (records-to-request) · **Public-interest briefing** (activists) |
+| 🌐 **17 search engines, 5 tiers** | Surface, academic (arXiv, OpenAlex, Crossref, Semantic Scholar, Europe PMC), code (GitHub, GitLab), community (Hacker News, Stack Exchange), onion (Ahmia + Tor fetch) |
+| 🧩 **Every provider kind** | OpenAI-compatible, Anthropic, Gemini, Cohere, Azure — plus **auto-discovered local models** (Ollama, LM Studio, vLLM, llama.cpp) |
+| 🔌 **MCP server + CLI** | Other agents drive NEXUS via `nexus_research` and 6 sibling tools; full CLI for terminals/scripts |
+| 👤 **Accounts** | Register/login/logout, server-side revocable sessions, per-user ownership (modes: `users` default-on, `shared`, `off`) |
+| 🕶️ **Incognito runs** | Hidden from history, search-cache bypass, auto-purged after 15 min |
+| ⚡ **Parallel research** | DB queue, batch launches, live runs board, compare view, follow-up lineage, projects |
+| 📥 **9 download formats** | Markdown, HTML, TXT, JSON, CSV, BibTeX, ZIP-all, importable Bundle, print-PDF |
+| 🪟 **Liquid Glass UI** | Sidebar navigation, ⌘K palette, dark/light, spring motion, responsive + reduced-motion, **no placeholder UI anywhere** |
+| 🐳 **One-command deploy** | Docker multi-stage image + compose with optional Tor/SearXNG sidecars |
 
 ---
 
 ## Architecture
 
-```
-question
-  → SCOUT     plan → fan-out search (5 tiers) → fetch/extract → dedupe
-  → ANALYST   chunk → hybrid index (BM25 + embeddings) → retrieve → findings
-  → VERIFIER  quote grounding → coverage / agreement / domain diversity
-  → CRITIC    adversarial review → calibrated confidence
-  → SCRIBE    cited brief (honest fallbacks) → exports
+```mermaid
+flowchart LR
+    Q[Question] --> SCOUT
+    SCOUT --> SWARM[ReAct swarm<br/>search · fetch · retrieve · handoff]
+    SWARM --> ANALYST
+    SCOUT --> ANALYST
+    ANALYST --> VERIFIER[Deterministic<br/>quote grounding]
+    VERIFIER --> CRITIC[Adversarial review<br/>calibrated confidence]
+    CRITIC --> SCRIBE[Cited brief<br/>4 audience styles]
+    SCRIBE --> EXPORT[MD · HTML · TXT · JSON · CSV · BibTeX · ZIP · PDF]
+    subgraph ACCESS["Access surfaces"]
+        UI[Web UI · SSE]
+        MCP[MCP server]
+        CLI[CLI]
+        REST[REST API]
+    end
+    MCP --> REST
+    CLI --> REST
+    UI --> REST
+    REST --> PIPELINE
+    PIPELINE[5-stage spine + swarm] --> SCRIBE
 ```
 
-- **Backend:** `backend/nexus/` package — `config`, `models`, `db` (SQLite/WAL), `events` (bus), `llm`, `net` (the only network-touching module), `search`, `crawl`, `rag`, `agents`, `orchestrator`, `demo`, `export`, `api`. FastAPI serves the built frontend from `frontend/dist`, so a single process is the whole deployment.
-- **Frontend:** React 19 + Vite, hash router, one external store (`useSyncExternalStore`), pure derivations for stage/progress. No router/state/CSS/icon libraries.
+**Backend** (`backend/nexus/`): `config` · `models` · `db` (SQLite/WAL) · `events` (bus + replay) ·
+`llm` (failover, breaker, JSON repair, token ledger) · `providers` (wire adapters) ·
+`net` (the only network-touching module: pooling, robots, SSRF guard, Tor) · `search` (17 engines, RRF fusion) ·
+`crawl` (extraction, chunking, BM25) · `rag` (hybrid index + verifier) · `swarm` (ReAct workers) ·
+`agents` · `orchestrator` (queue, budgets, deadlines) · `demo` (deterministic corpus) ·
+`export` · `api` (REST + SSE + WS legacy) · `mcp_server` · `cli`.
 
-Full details, data model and network policy: **[docs/ARCHITECTURE-V3.md](docs/ARCHITECTURE-V3.md)**.
+**Frontend** (`frontend/src/`): React 19 + Vite, **zero runtime deps beyond React**.
+External store with SSE resume/reconnect/poll fallback, hash router, hand-written Liquid Glass CSS
+(~89 KB JS gzipped), self-hosted variable fonts.
+
+Design docs: [ARCHITECTURE-V3](docs/ARCHITECTURE-V3.md) · [V4](docs/ARCHITECTURE-V4.md) · [V5](docs/ARCHITECTURE-V5.md) · [Plan & tracking](docs/PLAN-V5.md)
 
 ---
 
-## Tech Stack
+## Quick start
 
-- **Backend:** Python 3.11+, FastAPI, Pydantic v2, `httpx` (HTTP/2 + SOCKS), BeautifulSoup, SQLite (stdlib). No vendor LLM SDKs.
-- **Frontend:** React 19, Vite 8, hand-written Liquid Glass CSS (~2.4k lines). Dev deps only for tests/lint.
-- **Fonts:** self-hosted variable fonts (Inter, Newsreader, JetBrains Mono) — no CDN.
-
----
-
-## Quick Start
-
-### Prerequisites
-- Python 3.11+
-- Node 20+
-
-### Backend
+### Local development
 
 ```bash
+# Backend
 cd backend
 python3 -m venv ../.venv
 ../.venv/bin/pip install -r requirements.txt
-cp .env.example .env        # optional — demo mode works with no config at all
-../.venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8000
-```
+cp .env.example .env            # optional — demo mode works with zero config
+../.venv/bin/python -m uvicorn main:app --port 8000
 
-### Frontend (dev)
-
-```bash
+# Frontend (separate terminal)
 cd frontend
 npm install
-npm run dev                  # http://localhost:5173 (proxies /api to :8000)
+npm run dev                     # http://localhost:5173
 ```
 
-### Single-process (production-style)
+Then open the app and **create your account** (first visit lands on sign-up;
+the first user becomes admin). Ask a question, pick depth / tiers / agent
+style / report style, press **Run research**.
+
+### Docker
 
 ```bash
-cd frontend && npm run build # → frontend/dist
-cd ../backend && ../.venv/bin/python -m uvicorn main:app --port 8000
-# http://127.0.0.1:8000 — API + UI from one process
+docker compose up --build                    # app only
+docker compose --profile tor up --build      # + Tor sidecar (onion fetching)
+docker compose --profile searxng up --build  # + SearXNG sidecar
+# http://localhost:8000
 ```
 
-Or with Docker (app + optional Tor/SearXNG sidecars):
+### No key? No problem.
 
-```bash
-docker compose --profile tor up --build   # http://localhost:8000
-```
-
-Open the app, ask a question, press **Run research**. With no provider
-configured, `auto` mode resolves to **demo** automatically (deterministic,
-offline, clearly badged).
+Without any provider configured — or with a local LLM unreachable — `auto`
+mode resolves to **demo**: a deterministic synthetic corpus pushed through the
+*real* chunker, verifier, critic and exporter. Clearly badged everywhere.
 
 ---
 
-## Usage
+## Agent styles & report styles
 
-1. **Ask** — type a research question on the landing page. Press ⌘↵ to launch.
-2. **Configure** — depth (sources/queries/budget), tiers (surface/academic/code/community/onion), mode (auto/live/demo).
-3. **Watch** — the stage rail and live trace stream each agent's progress; cancel anytime.
-4. **Verify** — Overview shows grounding coverage and confidence; Evidence lists every finding with its quote and verdict; Sources shows where each quote came from. Click `[S1]` anywhere to jump to the source.
-5. **Export** — Report tab → Markdown / JSON / CSV / BibTeX / PDF (print).
+Choose per run in the composer (persisted), via API, MCP or CLI:
 
-⌘K opens the command palette (tabs, exports, cancel, theme, recent runs).
-
----
-
-## The Five Agents
-
-| Agent | Job | Failure behaviour |
-|---|---|---|
-| **SCOUT** | Plan → search all tiers → fetch & extract → dedupe → diversity-select | Heuristic queries if planning fails; hard error only if *zero* sources survive |
-| **ANALYST** | Chunk → hybrid index → retrieve → extract findings + synthesis | Template synthesis fallback, labelled |
-| **VERIFIER** | Quote grounding (deterministic) → coverage, agreement, domains | Never fails soft: unverifiable quotes are marked `unsupported`, counted, and surfaced |
-| **CRITIC** | Adversarial review → calibrated confidence | Deterministic critique fallback fed with the *measured* verification numbers |
-| **SCRIBE** | Cited brief from verified findings | Deterministic fallback brief assembled from findings — never a silent empty report |
-
----
-
-## Search Tiers & Engines
-
-| Tier | Engines | Key needed? |
-|---|---|---|
-| surface | duckduckgo, wikipedia, searxng, brave, tavily | No for DDG/Wikipedia; SearXNG needs a URL, Brave/Tavily need API keys |
-| academic | arxiv | No |
-| code | github | No (token raises rate limits) |
-| community | hackernews | No |
-| onion | ahmia (index) + Tor proxy (fetch) | Tor only for fetching `.onion` pages |
-| academic+ | openalex, crossref, semanticscholar, europepmc | No |
-| code+ | gitlab | No |
-| community+ | stackexchange | No |
-| surface+ | mojeek, bing | Bing needs a key |
-
-Default set (12 engines incl. the deep-web DB connectors above) works
-with **zero keys**. Results are canonicalised (tracking params stripped),
-fused with reciprocal-rank fusion, weighted by tier + domain-quality priors,
-and diversity-selected (max 3/domain by default).
-
----
-
-## API Reference
-
-| Route | Description |
+| Agent style | Behaviour |
 |---|---|
-| `GET /api/health` | Status, version, provider availability, run counts |
-| `GET /api/config` | Public config: depths, tiers, engines, flags |
-| `GET /api/metrics` | HTTP/LLM stats, subscribers, uptime |
-| `POST /api/runs` | Create a run → `202 {run_id, status}` |
-| `GET /api/runs?limit=&status=` | Run summaries |
-| `GET /api/runs/{id}` | Full run incl. result |
-| `DELETE /api/runs/{id}` | Cancel + delete |
-| `POST /api/runs/{id}/cancel` | Cooperative cancel |
-| `GET /api/runs/{id}/events` | SSE stream (`Last-Event-ID` resume supported) |
-| `GET /api/runs/{id}/events.json?after=` | Event replay |
-| `GET /api/runs/{id}/export?format=md\|json\|csv\|bibtex` | Download brief |
+| **Swarm (ReAct)** *(default)* | Parallel researcher agents per sub-question run observe→act→observe loops with real search/fetch/retrieve tools, sharing a blackboard; handoffs stream into the live Agent Swarm panel. The deterministic spine still runs underneath. |
+| **Pipeline** | Fixed five-stage flow only — cheapest, most predictable. |
 
-Run creation payload:
+| Report style | Written for | Signature moves |
+|---|---|---|
+| Analytical | Decision-makers | Conclusion-first, mechanisms, sequenced next steps |
+| Investigative | Journalists | Nut-graf lede, evidence grading, "what would change this conclusion", records to obtain |
+| RTI-ready | RTI workers / applicants | Public-vs-custodian-held split, records-to-request itemised by holder, form and period |
+| Briefing | Activists / advocates | Problem + stakes first, imperative demands with owners, honest limitations |
+
+---
+
+## Providers & local models
+
+| Kind | Covers | Auth |
+|---|---|---|
+| `openai` | OpenAI, Groq, OpenRouter, Together, Fireworks, Mistral, DeepSeek, xAI, Perplexity, **Ollama, LM Studio, vLLM, llama.cpp**, local proxies | Bearer |
+| `anthropic` | Anthropic Messages API | `x-api-key` + version header |
+| `gemini` | Google AI Studio / Vertex (native) | `x-goog-api-key` |
+| `cohere` | Cohere v2 Chat | Bearer |
+| `azure` | Azure OpenAI deployments | `api-key` + `api-version` |
+
+- **Auto-discovery:** at startup NEXUS probes `localhost:11434/1234/8000/8080`
+  and registers whatever answers `/v1/models` (toggle: `NEXUS_LOCAL_MODEL_SCAN`).
+- **Env presets:** `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `COHERE_API_KEY`,
+  `AZURE_OPENAI_*`, `LMSTUDIO_*`, `VLLM_*`, `LLAMACPP_*`, `OLLAMA_HOST`, legacy `GROQ_*`.
+- **Testing:** Settings → *Test provider* runs reachability + model discovery +
+  a tiny JSON generation per endpoint; `python -m nexus.cli providers --test all`
+  does the same headlessly. Keys are never returned by the API.
+- **Resilience:** priority failover, circuit breaker, retries, JSON repair,
+  per-run token budgets (9k–130k by depth) and deadlines.
+
+---
+
+## Search tiers & engines
+
+| Tier | Engines | Key needed |
+|---|---|---|
+| surface | duckduckgo, wikipedia, mojeek, searxng*, brave*, tavily*, bing* | `*` only when configured |
+| academic | arxiv, openalex, crossref, semanticscholar, europepmc | No |
+| code | github, gitlab | No (token raises limits) |
+| community | hackernews, stackexchange | No |
+| onion | ahmia (index) + Tor proxy (fetch) | Tor for `.onion` fetch only |
+
+Results are URL-canonicalised, fused with reciprocal-rank fusion, weighted by
+tier + domain-quality priors, and diversity-selected. Every source carries
+retrieval time, content hash and a Wayback snapshot URL; claims carry
+character-level quote locators.
+
+---
+
+## MCP & CLI
+
+**MCP (for Claude Code, Cursor, and other agents):**
 
 ```json
-{ "question": "Does intermittent fasting improve metabolic health?",
-  "depth": "standard", "mode": "auto",
-  "tiers": ["surface", "academic", "code", "community"] }
+{
+  "mcpServers": {
+    "nexus": {
+      "command": "python",
+      "args": ["-m", "nexus.mcp_server"],
+      "cwd": "/absolute/path/to/nexus-research/backend",
+      "env": { "NEXUS_API_BASE": "http://127.0.0.1:8000", "NEXUS_API_KEY": "" }
+    }
+  }
+}
 ```
 
-Legacy aliases (`POST /research`, `GET /research/{id}`, `GET /latest`,
-`GET /status`, `/ws`) are preserved for compatibility.
+Tools: `nexus_research` · `nexus_run_status` · `nexus_run_result` ·
+`nexus_list_runs` · `nexus_export` · `nexus_providers` · `nexus_health`
+
+**CLI:**
+
+```bash
+python -m nexus.cli health
+python -m nexus.cli providers --test all
+python -m nexus.cli run "Does X cause Y?" --depth deep --wait
+python -m nexus.cli run "Q?" --tiers academic,code --report-style rti
+python -m nexus.cli export <run_id> --format html --out brief.html
+```
+
+The in-app **Access page** (`#/access`) serves copyable configs bound to your
+actual origin.
+
+---
+
+## Accounts, privacy & incognito
+
+- **Modes** (`NEXUS_AUTH_MODE`): `users` (default — accounts + sessions),
+  `shared` (one bearer key), `off` (local dev). In `users` mode a configured
+  API key still works as an admin token for scripts/MCP/CLI.
+- **Sessions** are opaque, hashed-at-rest, revocable server-side cookies
+  (+ CSRF double-submit). Passwords: PBKDF2-HMAC-SHA256, 600k iterations.
+  Login is rate-limited; runs are owner-scoped everywhere (incl. SSE/exports).
+- **Incognito runs** (eye-off toggle): never listed in history/board/projects,
+  bypass the shared search cache, auto-purged 15 minutes after completion,
+  on boot and on shutdown. For sensitive questions that must leave no trace
+  in the history — the run itself is fully functional while it lives.
+- **Persistence:** one SQLite file (`backend/.nexus/`) — delete it to wipe
+  everything. Provider keys live only in env vars.
+- **Tor:** onion tier reports readiness honestly (`/api/network/tor-status`,
+  Settings → Tor network). Fetching `.onion` requires your proxy
+  (`NEXUS_TOR_PROXY=socks5://127.0.0.1:9050`).
+
+---
+
+## Exports
+
+Report tab downloads: **Markdown · HTML (styled, standalone) · TXT · JSON ·
+CSV · BibTeX · ZIP (all formats + sources.json) · Bundle (re-importable) ·
+PDF (print)**. Bundles re-import via History → *Import bundle*.
+
+---
+
+## API reference
+
+| Route | Purpose |
+|---|---|
+| `GET /api/health` | Liveness, version, provider availability, counts |
+| `GET /api/config` | Public config (depths, tiers, engines, auth mode) |
+| `GET /api/providers` · `POST /api/providers/{name}/test` | Provider status · live probe |
+| `GET /api/network/tor-status` | Tor readiness |
+| `POST /api/runs` · `POST /api/runs/batch` | Create one / many runs (queued past cap) |
+| `GET /api/runs` · `GET /api/runs/{id}` | Lists (project/status filters) · full envelope |
+| `GET /api/runs/{id}/events` | SSE stream (`Last-Event-ID` resume) |
+| `POST /api/runs/{id}/cancel` · `…/followup` · `…/share` | Cancel · linked follow-up · share link |
+| `GET /api/runs/{id}/export?format=` | md/json/csv/bibtex/html/txt/zip/bundle |
+| `POST /api/runs/import` | Re-import a bundle |
+| `GET/POST /api/projects` · `POST /api/runs/{id}/project` | Project labels |
+| `POST /api/auth/register\|login\|logout` · `GET /api/auth/me` | Accounts |
+| `GET /api/shared/{token}` | Public shared brief |
+
+Legacy aliases (`/research`, `/latest`, `/status`, `/ws`) are preserved.
 
 ---
 
 ## Configuration
 
-Copy `backend/.env.example` to `backend/.env`. Highlights:
+See [`backend/.env.example`](backend/.env.example) — every knob is annotated.
+Highlights:
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `NEXUS_PROVIDERS` | — | JSON array of OpenAI-compatible providers (priority, per-agent models) |
-| `GROQ_API_KEY` / `NEXUS_LLM_*` | — | Legacy single-provider config |
-| `NEXUS_ENGINES` | `duckduckgo,wikipedia,arxiv,hackernews,github` | Enabled search engines |
-| `NEXUS_TOR_PROXY` | — | e.g. `socks5://127.0.0.1:9050` — enables `.onion` fetching |
-| `NEXUS_SEARXNG_URL`, `BRAVE_API_KEY`, `TAVILY_API_KEY`, `GITHUB_TOKEN` | — | Optional engines |
-| `NEXUS_API_KEY` | — | Require bearer auth on the API |
-| `NEXUS_DEFAULT_DEPTH` | `standard` | Default run depth |
-| `NEXUS_RESPECT_ROBOTS` | `true` | Honour robots.txt incl. crawl-delay |
-| `NEXUS_ALLOW_PRIVATE_NETWORKS` | `false` | Dev-only escape hatch for the SSRF guard |
+| `NEXUS_AUTH_MODE` | `users` | `users` \| `shared` \| `off` |
+| `NEXUS_PROVIDERS` | — | JSON provider array (`kind`, `api_key_env`, per-agent models) |
+| `NEXUS_LOCAL_MODEL_SCAN` | `true` | Auto-discover local LLM runtimes at boot |
+| `NEXUS_AGENT_STYLE` / `NEXUS_SWARM_AGENTS` | `swarm` / `auto` | Server-side agent defaults (per-run override in UI) |
+| `NEXUS_ENGINES` | 12 keyless engines | Enabled search engines |
+| `NEXUS_TOR_PROXY` | — | `socks5://127.0.0.1:9050` enables `.onion` fetching |
+| `NEXUS_MAX_CONCURRENT_RUNS` | `4` | Parallel run slots (rest queue) |
+| `NEXUS_DEFAULT_DEPTH` | `standard` | quick/standard/deep/exhaustive |
 
 ---
 
-## Running Modes
+## Security model
 
-- **`auto`** (default) — live models when a provider is healthy, demo otherwise. Local providers are probed at startup; an unreachable one is marked down immediately so runs don't burn retries.
-- **`live`** — requires a reachable provider; rejected up front otherwise.
-- **`demo`** — deterministic synthetic corpus (question-seeded) pushed through the *real* chunker, verifier, critic and exporter. Useful for demos, CI, and UI development with zero network.
+- **SSRF guard:** private/loopback/link-local destinations refused, including
+  after redirects; scheme allow-list; streaming byte caps.
+- **Politeness:** robots.txt honoured (incl. crawl-delay), per-host pacing and
+  concurrency caps — everywhere, onion included.
+- **Hard guardrails:** no paywall/login bypass, no credential handling in v5,
+  illegal-content blocklist for onion discovery, no deanonymisation of
+  private individuals. Research targets *public* information.
+- **Hardening:** bearer/session auth, login rate-limit, CSRF, body caps,
+  request IDs, `nosniff`, CORS allow-list. `/api/health` stays open for probes.
 
 ---
 
 ## Testing
 
 ```bash
-# Backend (60+ tests)
-cd backend && ../.venv/bin/python -m pytest tests -q
-
-# Frontend (30 tests)
-cd frontend && npm test
+cd backend && ../.venv/bin/python -m pytest tests -q    # 68 tests
+cd frontend && npm test                                  # 30 tests
 ```
 
-Backend tests cover the API contract (create/stream/cancel/export, legacy
-routes) and units (URL canonicalisation, extraction, robots matching, citation
-sanitisation, quote verification, demo determinism, LLM JSON repair). Frontend
-tests cover the store's stream lifecycle, event derivations, formatting, and
-landing/palette/run-route rendering.
+Backend: API contracts (auth isolation, queue/batch, bundles, shares,
+incognito lifecycle), provider adapters (recorded shapes), engine parsers,
+MCP/CLI against stub clients, swarm ReAct loop, unit primitives.
+Frontend: store stream lifecycle, event derivations, formatting, rendering.
+CI never needs a live key — `scripts/probe_providers.py` + `docs/PROVIDER-TEST-RESULTS.md`
+cover live acceptance when one is supplied.
 
 ---
 
-## Security Notes
-
-- **SSRF guard:** private, loopback, link-local and reserved destinations are
-  refused — including after redirects. `.onion` is refused unless Tor is
-  configured. Only `http(s)` schemes are fetched.
-- **Politeness:** robots.txt honoured (longest-match, crawl-delay), per-host
-  concurrency + pacing caps, streaming byte caps on every response.
-- **Hardening (env-gated):** bearer auth, per-IP rate limiting, body-size cap,
-  request IDs, `nosniff` headers, CORS allow-list. `/api/health` stays open for
-  probes.
-- **Demo data is synthetic** and labelled as such in the UI and in every export.
-- Secrets live only in `backend/.env` (git-ignored); never commit keys.
-
----
-
-## Project Structure
+## Project structure
 
 ```
 backend/
-  main.py            ASGI entrypoint (create_app)
-  nexus/             config · models · db · events · llm · net · search
-                     crawl · rag · agents · orchestrator · demo · export · api
-  tests/             API + unit tests
-  .env.example       annotated configuration reference
+  main.py            entrypoint · nexus/ package (see Architecture)
+  scripts/probe_providers.py
+  tests/             68 tests
+  .env.example       annotated configuration
 frontend/
-  src/
-    lib/             api · sse · store · derive · format · router (+ tests)
-    components/      TopBar · Composer · StageRail · Tabs · Overview · Evidence
-                     Sources · ReportView · MetricsView · CommandPalette · …
-    pages/           LandingPage · RunPage · HistoryPage
-    styles/          liquid.css (design system) · fonts.css + vendored fonts
-  vite.config.js     dev proxy /api + /ws → :8000
-docs/
-  ARCHITECTURE-V3.md full design doc
+  src/lib/           api · sse · store · derive · format · router
+  src/components/    Sidebar · TopBar · Composer · SwarmPanel · …
+  src/pages/         Landing · Run · Board · History · Settings · Access · Login · …
+  src/styles/        liquid.css design system · vendored fonts
+docs/                ARCHITECTURE-V3/V4/V5 · PLAN-V4/V5 · screenshots/v5/
+Dockerfile · docker-compose.yml · Dockerfile.tor
 ```
 
 ---
 
-Contributions welcome — run both test suites before opening a PR.
+<div align="center">
+
+**NEXUS Research** — research that shows its work.
+
+[Report an issue](https://github.com/crastatelvin/nexus-research/issues) · MIT License
+
+</div>
