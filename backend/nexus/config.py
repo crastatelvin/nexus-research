@@ -270,6 +270,11 @@ class Settings:
     retrieval_k: int = 14
     max_claims: int = 60
 
+    # agent swarm (ReAct workers over the deterministic pipeline)
+    agent_style: str = "swarm"      # swarm | pipeline
+    swarm_agents: str = "auto"      # auto (depth-based) or an integer 1-10
+    swarm_max_steps: int = 5        # ReAct steps per worker
+
     # observability
     metrics_enabled: bool = True
     json_logs: bool = False
@@ -319,6 +324,9 @@ class Settings:
             passage_overlap=_int("NEXUS_PASSAGE_OVERLAP", 140),
             retrieval_k=_int("NEXUS_RETRIEVAL_K", 14),
             max_claims=_int("NEXUS_MAX_CLAIMS", 60),
+            agent_style=_str("NEXUS_AGENT_STYLE", "swarm").lower(),
+            swarm_agents=_str("NEXUS_SWARM_AGENTS", "auto"),
+            swarm_max_steps=max(1, min(12, _int("NEXUS_SWARM_MAX_STEPS", 5))),
             metrics_enabled=_bool("NEXUS_METRICS", True),
             json_logs=_bool("NEXUS_JSON_LOGS", False),
         )
@@ -357,6 +365,9 @@ class Settings:
             "depths": list(DEPTH_PROFILES.keys()),
             "default_depth": self.default_depth,
             "tor_configured": bool(self.tor_proxy),
+            "agent_style": self.agent_style,
+            "swarm_agents": self.swarm_agents,
+            "swarm_max_steps": self.swarm_max_steps,
             "searx_configured": bool(self.searx_url),
             "auth_required": bool(self.api_key),
             "limits": {

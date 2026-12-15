@@ -31,7 +31,5 @@ if (!HTMLElement.prototype.scrollIntoView) {
   HTMLElement.prototype.scrollIntoView = function scrollIntoView() {}
 }
 
-if (!window.scrollTo) {
-  window.scrollTo = function scrollTo() {}
-}
+window.scrollTo = function scrollTo() {}
 

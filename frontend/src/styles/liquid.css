@@ -2411,3 +2411,31 @@ ul, ol {
 .test-models { flex-basis: 100%; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (max-width: 660px) { .provider-grid { grid-template-columns: 1fr; } }
+
+/* ───────────────────────── agent swarm ───────────────────────────────── */
+.swarm-panel { padding: 16px; }
+.swarm-list { display: flex; flex-direction: column; gap: 8px; }
+.swarm-worker {
+  display: flex; gap: 10px; padding: 10px 12px; border-radius: var(--radius-sm);
+  border: 1px solid var(--hairline); background: rgba(255, 255, 255, 0.03);
+  animation: rise 0.45s var(--ease-out) both;
+  transition: border-color 0.3s var(--ease-out), background 0.3s var(--ease-out);
+}
+.swarm-worker[data-status="running"] { border-color: color-mix(in oklab, var(--accent) 35%, transparent); background: color-mix(in oklab, var(--accent) 6%, transparent); }
+.swarm-worker[data-status="error"] { border-color: color-mix(in oklab, var(--bad) 30%, transparent); }
+.swarm-avatar {
+  flex: none; width: 30px; height: 30px; border-radius: 50%;
+  display: grid; place-items: center; font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+  background: var(--field-bg-hover); border: 1px solid var(--hairline); color: var(--ink-dim);
+}
+.swarm-avatar.live { color: var(--accent); border-color: color-mix(in oklab, var(--accent) 45%, transparent); animation: pulse 1.8s ease-out infinite; }
+.swarm-body { min-width: 0; flex: 1; }
+.swarm-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.swarm-name { font-size: 12px; font-weight: 680; letter-spacing: 0.04em; }
+.swarm-action { display: inline-flex; align-items: center; gap: 4px; text-transform: capitalize; }
+.swarm-steps { margin-left: auto; font-size: 10.5px; color: var(--ink-faint); font-family: var(--font-mono); }
+.swarm-objective { font-size: 12px; color: var(--ink); margin-top: 3px; line-height: 1.4; }
+.swarm-thought { font-size: 11.5px; color: var(--ink-dim); font-style: italic; margin-top: 3px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.swarm-summary { font-size: 11.5px; color: var(--ink-soft); margin-top: 3px; line-height: 1.45; }
+.swarm-error { font-size: 11.5px; color: var(--bad); margin-top: 3px; }
+.side > * { flex: none; }

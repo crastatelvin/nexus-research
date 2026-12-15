@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deriveStages, mergeEvent, overallProgress, isTerminal, agentStage } from './derive.js'
+import { deriveStages, deriveSwarm, mergeEvent, overallProgress, isTerminal, agentStage } from './derive.js'
 
 const event = (seq, type, extra = {}) => ({
   seq,
@@ -77,5 +77,28 @@ describe('progress and terminal state', () => {
     expect(isTerminal(event(1, 'complete'))).toBe(true)
     expect(isTerminal({ status: 'complete' })).toBe(true)
     expect(isTerminal({ status: 'running' })).toBe(false)
+  })
+})
+
+describe('deriveSwarm', () => {
+  it('tracks workers through spawn, steps, handoff and finish', () => {
+    const events = [
+      event(1, 'swarm_started', { agent: 'SCOUT', data: { workers: 1 } }),
+      event(2, 'agent_spawned', { agent: 'SWARM-1', data: { worker: 'SWARM-1', objective: 'Risks?' } }),
+      event(3, 'swarm_step', { agent: 'SWARM-1', data: { worker: 'SWARM-1', step: 2, thought: 'searching', action: 'search', detail: 'risks evidence' } }),
+      event(4, 'agent_handoff', { agent: 'SWARM-1', data: { worker: 'SWARM-1', to: 'SCOUT', summary: 'covered' } }),
+      event(5, 'agent_finished', { agent: 'SWARM-1', status: 'complete', data: { worker: 'SWARM-1', steps: 3, sources_added: ['S9'] } }),
+    ]
+    const swarm = deriveSwarm(events)
+    expect(swarm.deployed).toBe(true)
+    expect(swarm.workers).toHaveLength(1)
+    expect(swarm.workers[0].status).toBe('complete')
+    expect(swarm.workers[0].thought).toBe('searching')
+    expect(swarm.workers[0].sourcesAdded).toBe(1)
+    expect(swarm.active).toBe(0)
+  })
+
+  it('is empty before deployment', () => {
+    expect(deriveSwarm([]).deployed).toBe(false)
   })
 })

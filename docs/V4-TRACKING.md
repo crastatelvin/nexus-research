@@ -41,6 +41,13 @@ Verify:
 - [x] Backend tests green; frontend tests green; build clean
 - [ ] Live smoke: probe CLI against configured (unreachable) provider reports failure cleanly; demo run unaffected
 
+## Phase 1.5 — Swarm-style ReAct agents (added by operator request)
+- [x] `backend/nexus/swarm.py`: ReAct workers (search/fetch/retrieve/finish tools), shared blackboard, supervisor handoffs, isolated worker failures
+- [x] Integrated into SCOUT: spine always runs; swarm augments live runs when LLM available; demo mode emits identical event shapes
+- [x] Config: `NEXUS_AGENT_STYLE=swarm|pipeline`, `NEXUS_SWARM_AGENTS=auto|n`, `NEXUS_SWARM_MAX_STEPS`
+- [x] Frontend: `deriveSwarm` + premium `SwarmPanel` (live worker cards, thoughts, actions, handoffs) in run sidebar
+- [x] Tests: backend ReAct loop with scripted fake LLM/search/fetch; frontend deriveSwarm units
+
 ## Phase 2 — Auth: login / logout / users
 Backend:
 - [ ] `auth.py`: PBKDF2 hashing (600k iters, salted), session token issue/verify (hashed at rest)

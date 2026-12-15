@@ -10,6 +10,7 @@ import ReportView from '../components/ReportView.jsx'
 import MetricsView from '../components/MetricsView.jsx'
 import Activity from '../components/Activity.jsx'
 import VerificationCard from '../components/VerificationCard.jsx'
+import SwarmPanel from '../components/SwarmPanel.jsx'
 import Composer from '../components/Composer.jsx'
 import HistoryList from '../components/HistoryList.jsx'
 import { Glass, Icon, Spinner } from '../components/ui.jsx'
@@ -22,7 +23,7 @@ export default function RunPage({ runId }) {
   const tab = useStore((s) => s.tab)
   const focusSource = useStore((s) => s.focusSource)
   const actions = useStore((s) => s.actions)
-  const { stages, progress, activeStage } = useDerived()
+  const { stages, progress, activeStage, swarm } = useDerived()
 
   const result = run?.result || null
   const status = run?.status || (events.length ? 'running' : 'queued')
@@ -143,6 +144,7 @@ export default function RunPage({ runId }) {
           events={events}
           warnings={result?.warnings}
         />
+        <SwarmPanel swarm={swarm} />
         <Activity events={events} />
       </aside>
     </div>

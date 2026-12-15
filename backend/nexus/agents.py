@@ -52,6 +52,7 @@ from .rag import (
     verify_findings,
 )
 from .search import SearchAggregator, SearchHit
+from .swarm import demo_swarm_events, run_scout_swarm, swarm_enabled
 
 logger = logging.getLogger("nexus.agents")
 
@@ -215,7 +216,34 @@ class Scout(Agent):
         readable = sum(1 for s in sources if s.fetched)
         await self.progress(
             "complete", f"{len(sources)} sources kept, {readable} fully read.",
-            1.0, {"source_count": len(sources), "readable": readable},
+            0.92, {"source_count": len(sources), "readable": readable},
+        )
+
+        # Swarm layer: parallel ReAct workers hunt gaps the spine missed.
+        # Failures here never hurt the run — spine results already exist.
+        if swarm_enabled(ctx) and ctx.llm.available:
+            try:
+                await self.progress("swarm", "Deploying researcher swarm…", 0.95)
+                results = await run_scout_swarm(ctx, self._fetch_all, _budget(ctx))
+                added = sum(len(r.sources_added) for r in results)
+                if added:
+                    ctx.metrics.sources_fetched = sum(1 for s in ctx.sources if s.fetched)
+                    ctx.metrics.sources_found = max(ctx.metrics.sources_found, len(ctx.sources))
+                    await self.progress(
+                        "swarm", f"Swarm added {added} source(s); pool now {len(ctx.sources)}.",
+                        0.98, {"swarm_added": added},
+                    )
+            except (RunCancelled, RunTimeout):
+                raise
+            except Exception as exc:  # noqa: BLE001 - swarm is an enhancement layer
+                ctx.warn(f"Swarm layer failed ({type(exc).__name__}); continuing with spine sources.")
+                logger.warning("[%s] swarm failed: %s", ctx.run_id, exc)
+
+        await self.progress(
+            "complete", f"{len(ctx.sources)} sources kept, "
+            f"{sum(1 for s in ctx.sources if s.fetched)} fully read.",
+            1.0, {"source_count": len(ctx.sources),
+                  "readable": sum(1 for s in ctx.sources if s.fetched)},
         )
 
     async def _plan(self) -> QueryPlan:
@@ -271,6 +299,8 @@ class Scout(Agent):
         ctx.metrics.engines_used = ["demo"]
         ctx.engines_used.add("demo")
         ctx.warn("Demo mode: evidence is synthetic and not from the live web.")
+        if swarm_enabled(ctx):
+            await demo_swarm_events(ctx)
 
         for source in sources:
             await ctx.emit("source_fetched", self.name, "complete",

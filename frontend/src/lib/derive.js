@@ -108,8 +108,56 @@ export function aggregate(events, run) {
   const active = STAGES.find((s) => stages[s.key].status === 'running')
   return {
     stages,
+    swarm: deriveSwarm(events),
     progress: overallProgress(events, run),
     activeStage: active?.name || (run?.stage ? run.stage.toUpperCase() : null),
     status: run?.status || (events.length ? 'running' : 'idle'),
+  }
+}
+
+/** Reduce the event log to live swarm-worker state for the SwarmPanel. */
+export function deriveSwarm(events) {
+  const workers = {}
+  let deployed = false
+  let finished = false
+  for (const event of events || []) {
+    const data = event.data || {}
+    const worker = data.worker || event.agent || ''
+    if (event.type === 'swarm_started') deployed = true
+    if (event.type === 'swarm_finished') finished = true
+    if (event.type === 'agent_spawned') {
+      workers[worker] = {
+        id: worker, objective: data.objective || '', status: 'running',
+        steps: 0, action: '', thought: '', detail: '', observation: '',
+        summary: '', sourcesAdded: 0, demo: !!data.demo,
+      }
+    } else if (event.type === 'swarm_step' && workers[worker]) {
+      const w = workers[worker]
+      w.steps = data.step || w.steps + 1
+      w.thought = data.thought || w.thought
+      w.action = data.action || w.action
+      w.detail = data.detail || ''
+      w.observation = data.observation || ''
+      w.status = 'running'
+      if (data.action === 'finish') w.status = 'complete'
+    } else if (event.type === 'agent_handoff' && workers[worker]) {
+      workers[worker].status = 'complete'
+      workers[worker].summary = data.summary || ''
+    } else if (event.type === 'agent_finished' && workers[worker]) {
+      const w = workers[worker]
+      w.status = event.status === 'error' ? 'error' : 'complete'
+      w.steps = data.steps || w.steps
+      w.sourcesAdded = (data.sources_added || []).length
+      w.summary = data.summary || w.summary
+      w.error = data.error || ''
+    }
+  }
+  const list = Object.values(workers)
+  return {
+    deployed,
+    finished,
+    workers: list,
+    active: list.filter((w) => w.status === 'running').length,
+    sourcesAdded: list.reduce((sum, w) => sum + (w.sourcesAdded || 0), 0),
   }
 }
